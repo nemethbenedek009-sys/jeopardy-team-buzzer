@@ -69,7 +69,7 @@ function renderScores(teams) {
     const score = document.createElement("div");
     score.className = "team-score";
     score.textContent = team.score.toLocaleString() + " pts";
-    card.append(name, score);
+    const streak=document.createElement("div");streak.className="team-name";streak.style.color="#f8ca55";streak.textContent="🔥 "+(team.streak||0)+"/3 streak";card.append(name, score, streak);
     $("scores").appendChild(card);
   });
 }
@@ -98,8 +98,8 @@ function render(state) {
   renderScores(state.teams);
   renderBoard(state);
   $("specialPanel").hidden=!state.miniGame&&!state.finalPhase;
-  if(state.miniGame){$("specialTitle").textContent="BONUS CHALLENGE";$("specialText").textContent=state.miniGame.teamName+" — "+({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[state.miniGame.type]||"MINI-GAME");}
-  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=state.finalQuestion?.prompt||"Teams are placing their wagers";}
+  if(state.miniGame){const m=state.miniGame,d=m.publicData||{};$("specialTitle").textContent="BONUS CHALLENGE";let detail=({wheel:"🎡 WHEEL OF FORTUNE",lightning:"⚡ LIGHTNING ROUND",mystery:"🎁 MYSTERY BOX",double:"⚖️ DOUBLE OR NOTHING"}[m.type]||"MINI-GAME");if(m.type==="wheel"&&d.result)detail+=" — "+d.result;if(m.type==="mystery"&&d.result)detail+=" — "+d.result;if(m.type==="double")detail+=" — "+d.question;if(m.type==="lightning")detail+=" — "+(d.index<5?d.questions[d.index]:"FINISHED")+" ("+d.correct+"/5)";$("specialText").textContent=m.teamName+" — "+detail;}
+  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=state.finalPhase==="reveal"?(state.finalAnswer||"Final answer revealed"):(state.finalQuestion?.prompt||"Teams are placing their wagers");}
   if (state.question) {
     $("questionMeta").textContent = state.question.category + "  •  $" + state.question.value;
     $("questionText").textContent = state.question.prompt;
