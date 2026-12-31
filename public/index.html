@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jeopardy! Team Buzzer</title>
 <script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--navy:#071c45;--panel:#102b58;--blue:#164a98;--gold:#f6c453;--muted:#a9bad5}
 *{box-sizing:border-box}body{margin:0;background:#07152f;color:#fff;font-family:Arial,Helvetica,sans-serif;min-height:100vh}
@@ -41,7 +42,7 @@
     <div class="row" style="justify-content:space-between"><h2>HOST CONTROL ROOM</h2><span class="status" id="hostRoom"></span></div>
     <div class="row" style="margin:12px 0"><button id="displayBtn" class="secondary">OPEN TV DISPLAY ↗</button><span class="muted">Open this on the TV; keep this window for host controls.</span></div>
     <div class="row"><img id="qr" class="qr" alt="Join QR code"><div><h3>Scan to join</h3><p class="muted">One phone per team. Up to four teams.</p><p id="joinUrl" class="muted" style="overflow-wrap:anywhere"></p></div></div>
-    <div id="teamList" class="teams"></div>
+    <div id="teamList" class="teams"></div><div class="row" style="margin-top:14px"><span class="status" id="roundBadge">ROUND 1</span><button id="nextRound" class="secondary hidden">START ROUND 2</button><button id="finalStart" class="secondary hidden">START FINAL JEOPARDY</button></div>
   </div>
   <div id="hostQuestion" class="panel hidden"><div class="center">
     <div class="gold" id="qCategory"></div><h1 id="qValue"></h1><div class="question" id="qPrompt"></div>
@@ -56,6 +57,7 @@
     </div>
   </div></div>
   <div class="panel"><h2>GAME BOARD</h2><div id="board" class="grid"></div></div>
+<div class="panel"><h2>QUESTION BANK</h2><p class="muted">Edit locally or import/export Excel. Changes apply to the next game.</p><div class="row"><button id="editBank" class="secondary">OPEN EDITOR</button><button id="importExcel" class="secondary">IMPORT EXCEL</button><button id="exportExcel" class="secondary">EXPORT EXCEL</button><button id="exportJson" class="secondary">BACKUP JSON</button><input id="bankFile" type="file" accept=".xlsx,.xls,.json" class="hidden"></div><div id="bankEditor" class="hidden"><textarea id="bankJson" class="field" rows="14"></textarea><div class="row"><button id="saveBank">SAVE BANK</button><button id="cancelBank" class="secondary">CANCEL</button></div><p id="bankStatus"></p></div></div><div id="miniPanel" class="panel hidden"><h2 id="miniTitle">MINI-GAME</h2><p id="miniDescription"></p><input id="miniDelta" class="field" type="number" value="200"><button id="finishMini">COMPLETE MINI-GAME</button></div><div id="finalPanel" class="panel hidden"><h2>FINAL JEOPARDY</h2><div id="finalSetup"><input id="finalCategory" class="field" placeholder="Category"><input id="finalPrompt" class="field" placeholder="Question"><input id="finalAnswer" class="field" placeholder="Answer"><button id="finalSet">SET FINAL QUESTION</button></div><div id="finalTeams"></div><button id="finalReveal" class="secondary hidden">REVEAL ANSWERS</button></div>
 </section>
 <section id="player" class="hidden"><div class="panel center">
   <h2 id="playerTeam">YOUR TEAM</h2><p class="muted">Keep this page open. The host opens the buzzer when the question is ready.</p>
@@ -67,6 +69,8 @@
 <script>
 const socket = io();
 let code = null, role = null, teamId = null, teamName = null, state = null;
+const blankBank=()=>({version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,i)=>({name:"Category "+(i+1),questions:[100,200,300,400,500].map(v=>({value:n===1?v:v*2,question:"",answer:"",acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"",question:"",answer:"",acceptedAnswers:[]}});
+let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}
 const $ = id => document.getElementById(id);
 function show(id) {
   ["home","host","player"].forEach(name => $(name).classList.toggle("hidden", name !== id));
@@ -111,6 +115,14 @@ function renderBoard(s) {
 }
 function renderHost(s) {
   renderTeams(s);
+  $("roundBadge").textContent="ROUND "+(s.roundIndex+1)+" — "+s.roundName;
+  $("nextRound").classList.toggle("hidden",s.roundIndex!==0);
+  $("finalStart").classList.toggle("hidden",s.roundIndex!==1||!!s.finalPhase);
+  $("miniPanel").classList.toggle("hidden",!s.miniGame);
+  if(s.miniGame){$("miniTitle").textContent=s.miniGame.type.toUpperCase()+" — "+s.miniGame.teamName;$("miniDescription").textContent="Mini-game started automatically. Complete the challenge and enter its point result.";}
+  $("finalPanel").classList.toggle("hidden",!s.finalPhase);
+  if(s.finalPhase){$("finalSetup").classList.toggle("hidden",s.finalPhase!=="wager");$("finalReveal").classList.toggle("hidden",s.finalPhase!=="question");$("finalTeams").innerHTML=(s.finalSubmissions||[]).map(x=>"<p>"+escapeHtml(x.teamName)+": "+(s.finalPhase==="reveal"?escapeHtml(x.answer||"No answer")+" — wager "+x.wager:"Submission "+(x.submitted?"received":"pending"))+"</p>").join("");}
+
   renderBoard(s);
   const question = s.question;
   $("hostQuestion").classList.toggle("hidden", !question);
@@ -176,7 +188,7 @@ socket.on("connect", async () => {
 socket.on("state", render);
 socket.on("host:private-state", s => { if (role === "host") renderHost(s); });
 
-$("hostBtn").onclick = () => socket.emit("host:create", {}, result => {
+$("hostBtn").onclick = () => socket.emit("host:create", {bank}, result => {
   if (!result || !result.ok) return;
   code = result.code; role = "host";
   localStorage.setItem("jeopardyHostRoom", code);
@@ -222,6 +234,19 @@ $("buzz").onclick = () => {
     if ((!result || !result.ok) && state) renderPlayer(state);
   });
 };
+$("nextRound").onclick=()=>ack("host:next-round",{code});
+$("finishMini").onclick=()=>ack("host:minigame:finish",{code,delta:Number($("miniDelta").value)});
+$("finalStart").onclick=()=>ack("host:final:start",{code});
+$("finalSet").onclick=()=>ack("host:final:setup",{code,category:$("finalCategory").value,question:$("finalPrompt").value,answer:$("finalAnswer").value});
+$("finalReveal").onclick=()=>ack("host:final:reveal",{code});
+$("editBank").onclick=()=>{$("bankEditor").classList.remove("hidden");$("bankJson").value=JSON.stringify(bank,null,2);};
+$("cancelBank").onclick=()=>$("bankEditor").classList.add("hidden");
+$("saveBank").onclick=()=>{try{const b=JSON.parse($("bankJson").value);if(b.rounds?.length!==2||b.rounds.some(r=>r.categories?.length!==6||r.categories.some(x=>x.questions?.length!==5)))throw Error("Need 2 rounds, 6 categories and 5 questions per category.");bank=b;localStorage.setItem("jeopardyQuestionBank",JSON.stringify(bank));$("bankStatus").textContent="Saved locally for your next game.";}catch(e){$("bankStatus").textContent="Invalid bank: "+e.message;}};
+function downloadFile(name,data,type){const a=document.createElement("a"),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
+$("exportJson").onclick=()=>downloadFile("jeopardy-question-bank.json",JSON.stringify(bank,null,2),"application/json");
+$("importExcel").onclick=()=>$("bankFile").click();
+$("exportExcel").onclick=()=>{if(!window.XLSX)return alert("Excel library unavailable.");const wb=XLSX.utils.book_new();bank.rounds.forEach((r,i)=>{const rows=[["Category","Points","Question","Answer","Alternative Answers","Notes"]];r.categories.forEach(cat=>cat.questions.forEach(q=>rows.push([cat.name,q.value,q.question,q.answer,(q.acceptedAnswers||[]).join("|"),q.notes||""])));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),i?"Round 2":"Round 1");});XLSX.writeFile(wb,"jeopardy-question-bank.xlsx");};
+$("bankFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.name.endsWith(".json"))bank=JSON.parse(await file.text());else{const wb=XLSX.read(await file.arrayBuffer()),rounds=[];for(let i=0;i<2;i++){const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]],{header:1}),groups=new Map();rows.slice(1).forEach(row=>{const [cat,val,q,a,alts,notes]=row;if(!cat)return;if(!groups.has(String(cat)))groups.set(String(cat),[]);groups.get(String(cat)).push({value:Number(val),question:String(q||""),answer:String(a||""),acceptedAnswers:String(alts||"").split("|").filter(Boolean),notes:String(notes||"")});});rounds.push({id:"round-"+(i+1),name:i?"Double Jeopardy":"Jeopardy",categories:[...groups].map(([name,questions])=>({name,questions}))});}bank={version:1,rounds,finalJeopardy:bank.finalJeopardy||{category:"",question:"",answer:"",acceptedAnswers:[]}};}if(bank.rounds?.length!==2||bank.rounds.some(r=>r.categories?.length!==6||r.categories.some(x=>x.questions?.length!==5)))throw Error("Workbook must have 2 sheets, each with 6 categories and 5 questions.");localStorage.setItem("jeopardyQuestionBank",JSON.stringify(bank));$("bankStatus").textContent="Imported and saved locally. Start a new game to use it.";}catch(err){alert("Import failed: "+err.message);}e.target.value="";};
 const params = new URLSearchParams(location.search);
 if (params.get("room")) {
   $("roomInput").value = params.get("room");
