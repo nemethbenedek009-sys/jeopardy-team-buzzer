@@ -70,7 +70,8 @@
 const socket = io();
 let code = null, role = null, teamId = null, teamName = null, state = null;
 const blankBank=()=>({version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,i)=>({name:"Category "+(i+1),questions:[100,200,300,400,500].map(v=>({value:n===1?v:v*2,question:"",answer:"",acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"",question:"",answer:"",acceptedAnswers:[]}});
-let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}\nlet lightningClock=null,lightningExpired=false;
+let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}
+let lightningClock=null,lightningExpired=false;
 const $ = id => document.getElementById(id);
 function show(id) {
   ["home","host","player"].forEach(name => $(name).classList.toggle("hidden", name !== id));
