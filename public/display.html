@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jeopardy! — TV Display</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--navy:#06132e;--panel:#0d2550;--blue:#12468f;--blue2:#1d5db3;--gold:#f8ca55;--white:#f7f9ff;--muted:#9db1d2;--line:#294b7b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% -20%,#163d78 0,#091a3a 48%,#040d20 100%);color:var(--white);font-family:Arial,Helvetica,sans-serif}
+body{min-height:100vh}
+.screen{width:100%;max-width:1800px;margin:0 auto;padding:clamp(16px,2.1vw,34px);display:flex;flex-direction:column;gap:clamp(12px,1.5vh,22px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.logo{font-size:clamp(30px,3vw,54px);font-weight:1000;letter-spacing:.11em;text-shadow:0 4px 0 #123f80,0 8px 25px #0008}
+.logo span{color:var(--gold)}
+.room{font-size:clamp(13px,1vw,18px);font-weight:800;letter-spacing:.12em;color:var(--muted);text-align:right}
+.scores{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.team{min-width:150px;flex:1;max-width:280px;background:linear-gradient(180deg,#153666,#0b2148);border:1px solid var(--line);border-radius:12px;padding:10px 15px;text-align:center;box-shadow:0 6px 20px #0003}
+.team-name{font-size:clamp(13px,1.1vw,19px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-score{font-size:clamp(20px,1.8vw,32px);font-weight:900;color:var(--gold);margin-top:3px}
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(6px,.65vw,12px);width:100%}
+.column{display:grid;grid-template-rows:minmax(76px,1.15fr) repeat(5,minmax(54px,1fr));gap:clamp(6px,.65vw,12px);min-width:0}
+.category{background:linear-gradient(180deg,#1b4c91,#10356f);border:1px solid #4774b1;border-radius:7px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 5px;font-weight:1000;font-size:clamp(12px,1.25vw,22px);line-height:1.13;letter-spacing:.035em;text-shadow:0 2px 3px #0008}
+.value{background:linear-gradient(180deg,#1551a1,#0e397d);border:1px solid #2c65ac;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:clamp(23px,2.15vw,39px);font-weight:1000;text-shadow:0 3px 4px #0008}
+.value.used{background:#0b1c3c;border-color:#152d51;color:#344b70;text-shadow:none}
+.value.current{outline:3px solid #fff;outline-offset:-4px;background:linear-gradient(180deg,#f3c64e,#bd8423);color:#14264a}
+.question-panel{background:linear-gradient(135deg,#102d5c,#091d40);border:1px solid #31598d;border-radius:14px;min-height:clamp(145px,19vh,230px);padding:clamp(16px,2vw,30px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 10px 35px #0004}
+.question-meta{font-size:clamp(13px,1.2vw,20px);font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+.question{font-size:clamp(25px,3vw,52px);font-weight:800;line-height:1.16;max-width:1450px;text-wrap:balance}
+.waiting{font-size:clamp(20px,2vw,34px);font-weight:800;color:#c5d5ef}
+.buzz-status{margin-top:14px;font-size:clamp(14px,1.15vw,20px);font-weight:800;color:var(--muted)}
+.error{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#06132e;padding:30px;text-align:center;font-size:clamp(20px,3vw,36px);font-weight:800}
+@media(max-width:850px){.screen{padding:10px;gap:10px}.board{gap:4px}.column{grid-template-rows:minmax(58px,1.1fr) repeat(5,minmax(42px,1fr));gap:4px}.category{font-size:10px;padding:3px}.value{font-size:17px}.team{min-width:100px;padding:7px}.question-panel{min-height:130px}}
+@media(max-height:700px){.screen{gap:9px}.column{grid-template-rows:minmax(48px,1fr) repeat(5,minmax(38px,1fr))}.question-panel{min-height:115px;padding:12px}.question{font-size:clamp(22px,2.4vw,40px)}}
+</style>
+</head>
+<body>
+<main class="screen" id="screen">
+<header><div class="logo">JEOPARDY<span>!</span></div><div class="room" id="roomLabel">CONNECTING TO GAME…</div></header>
+<section class="scores" id="scores"></section>
+<section class="board" id="board"></section>
+<section class="question-panel">
+  <div class="question-meta" id="questionMeta">THE NEXT CLUE</div>
+  <div class="question" id="questionText"><span class="waiting">Choose a category and point value</span></div>
+  <div class="buzz-status" id="buzzStatus"></div>
+</section>
+</main>
+<div class="error" id="error" hidden></div>
+<script>
+const socket = io();
+const params = new URLSearchParams(location.search);
+const code = params.get("room");
+const $ = id => document.getElementById(id);
+function fail(message) {
+  $("screen").hidden = true;
+  $("error").hidden = false;
+  $("error").textContent = message;
+}
+function renderScores(teams) {
+  $("scores").innerHTML = "";
+  teams.forEach(team => {
+    const card = document.createElement("div");
+    card.className = "team";
+    const name = document.createElement("div");
+    name.className = "team-name";
+    name.textContent = team.name;
+    const score = document.createElement("div");
+    score.className = "team-score";
+    score.textContent = team.score.toLocaleString() + " pts";
+    card.append(name, score);
+    $("scores").appendChild(card);
+  });
+}
+function renderBoard(state) {
+  $("board").innerHTML = "";
+  state.board.forEach(category => {
+    const column = document.createElement("div");
+    column.className = "column";
+    const heading = document.createElement("div");
+    heading.className = "category";
+    heading.textContent = category.category;
+    column.appendChild(heading);
+    category.values.forEach((value, qi) => {
+      const tile = document.createElement("div");
+      const used = category.used[qi];
+      tile.className = "value" + (used ? " used" : "");
+      tile.textContent = used ? "—" : "$" + value;
+      column.appendChild(tile);
+    });
+    $("board").appendChild(column);
+  });
+}
+function render(state) {
+  $("roomLabel").textContent = "ROOM " + state.code;
+  renderScores(state.teams);
+  renderBoard(state);
+  if (state.question) {
+    $("questionMeta").textContent = state.question.category + "  •  $" + state.question.value;
+    $("questionText").textContent = state.question.prompt;
+    const first = state.teams.find(team => team.id === state.buzzedTeam);
+    $("buzzStatus").textContent = first ? first.name + " BUZZED IN — ANSWER NOW" :
+      (state.buzzerOpen ? "BUZZERS ARE OPEN" : "WAITING FOR THE BUZZER");
+  } else {
+    $("questionMeta").textContent = "THE NEXT CLUE";
+    $("questionText").innerHTML = '<span class="waiting">Choose a category and point value</span>';
+    $("buzzStatus").textContent = "";
+  }
+}
+socket.on("connect", () => {
+  if (!/^\d{6}$/.test(code || "")) return fail("Open this display from the host screen, or add ?room= followed by the six-digit room code.");
+  socket.emit("display:join", { code }, result => {
+    if (!result || !result.ok) return fail(result?.error || "Could not connect to this game.");
+    render(result.state);
+  });
+});
+socket.on("state", render);
+socket.on("disconnect", () => { $("roomLabel").textContent = "RECONNECTING…"; });
+</script>
+</body>
+</html>
