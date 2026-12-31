@@ -33,8 +33,8 @@ function ack(s,event,payload={}){return new Promise((resolve,reject)=>{s.timeout
   assert.equal((await ack(host,"host:final:setup",{code:created.code,category:"Test",question:"Final Q",answer:"Final A"})).ok,true);
   assert.equal((await ack(host,"host:final:submit",{code:created.code,teamId:joined.teamId,wager:100,answer:"Final A"})).ok,true);
   assert.equal((await ack(host,"host:final:reveal",{code:created.code})).ok,true);
+  await delay(50);assert.equal(latestHostState.finalQuestion.answer,"Final A");
   assert.equal((await ack(host,"host:final:judge",{code:created.code,teamId:joined.teamId,correct:true})).ok,true);
-  assert.equal(latestHostState.finalQuestion.answer,"Final A");
   console.log("Smoke test passed: public/private state, clue/buzzer, streak, all mini-game branches, Round 2 and Final Jeopardy.");
  } finally {host?.close();team?.close();display?.close();child.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
