@@ -70,7 +70,7 @@
 const socket = io();
 let code = null, role = null, teamId = null, teamName = null, state = null;
 const blankBank=()=>({version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,i)=>({name:"Category "+(i+1),questions:[100,200,300,400,500].map(v=>({value:n===1?v:v*2,question:"",answer:"",acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"",question:"",answer:"",acceptedAnswers:[]}});
-let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}
+let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}\nlet lightningClock=null,lightningExpired=false;
 const $ = id => document.getElementById(id);
 function show(id) {
   ["home","host","player"].forEach(name => $(name).classList.toggle("hidden", name !== id));
@@ -125,6 +125,7 @@ function renderHost(s) {
     $("miniDescription").textContent="This challenge launched automatically after the team's three-answer streak.";
     const controls=$("miniControls");controls.innerHTML="";
     $("miniResult").textContent=d.result||"";
+    if(m.type==="lightning"&&!d.finished){if(lightningClock)clearInterval(lightningClock);const tick=()=>{const left=Math.max(0,Math.ceil((d.deadline-Date.now())/1000));$("miniDescription").textContent="30-second sprint — "+left+" seconds remaining. Correct answers: "+d.correct+"/5.";if(left===0&&!lightningExpired){lightningExpired=true;ack("host:minigame:action",{code,action:"timeout"});}};tick();lightningExpired=false;lightningClock=setInterval(tick,500);}else if(lightningClock){clearInterval(lightningClock);lightningClock=null;lightningExpired=false;}
     $("finishMini").classList.toggle("hidden",!(d.spun||d.chosen||d.resolved||d.finished));
     const action=(a,ch)=>ack("host:minigame:action",{code,action:a,choice:ch});
     if(m.type==="wheel"&&!d.spun){const b=document.createElement("button");b.textContent="🎡 SPIN THE WHEEL";b.onclick=()=>action("spin");controls.append(b);}
