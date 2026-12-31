@@ -30,7 +30,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:20px}
 .question{font-size:clamp(25px,3vw,52px);font-weight:800;line-height:1.16;max-width:1450px;text-wrap:balance}
 .waiting{font-size:clamp(20px,2vw,34px);font-weight:800;color:#c5d5ef}
 .buzz-status{margin-top:14px;font-size:clamp(14px,1.15vw,20px);font-weight:800;color:var(--muted)}
-.error{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#06132e;padding:30px;text-align:center;font-size:clamp(20px,3vw,36px);font-weight:800}
+.wheel{width:clamp(120px,18vw,230px);aspect-ratio:1;border:10px solid #f8ca55;border-radius:50%;margin:16px auto;background:conic-gradient(#e74c3c 0 60deg,#f8ca55 60deg 120deg,#2467ad 120deg 180deg,#7c4db3 180deg 240deg,#27a36b 240deg 300deg,#e67e22 300deg 360deg);display:grid;place-items:center;box-shadow:0 0 0 6px #173a68,0 12px 30px #0008;font-size:clamp(30px,5vw,60px)}.wheel.spin{animation:wheelspin 2.8s cubic-bezier(.12,.75,.16,1)}@keyframes wheelspin{from{transform:rotate(0)}to{transform:rotate(1440deg)}}.mini-icon{font-size:clamp(42px,6vw,80px);margin:8px}.error{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#06132e;padding:30px;text-align:center;font-size:clamp(20px,3vw,36px);font-weight:800}
 @media(max-width:850px){.screen{padding:10px;gap:10px}.board{gap:4px}.column{grid-template-rows:minmax(58px,1.1fr) repeat(5,minmax(42px,1fr));gap:4px}.category{font-size:10px;padding:3px}.value{font-size:17px}.team{min-width:100px;padding:7px}.question-panel{min-height:130px}}
 @media(max-height:700px){.screen{gap:9px}.column{grid-template-rows:minmax(48px,1fr) repeat(5,minmax(38px,1fr))}.question-panel{min-height:115px;padding:12px}.question{font-size:clamp(22px,2.4vw,40px)}}
 </style>
@@ -45,7 +45,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:20px}
   <div class="question" id="questionText"><span class="waiting">Choose a category and point value</span></div>
   <div class="buzz-status" id="buzzStatus"></div>
 </section>
-<section class="question-panel" id="specialPanel" hidden><div class="question-meta" id="specialTitle"></div><div class="question" id="specialText"></div></section>
+<section class="question-panel" id="specialPanel" hidden><div class="question-meta" id="specialTitle"></div><div class="question" id="specialText"></div><div id="specialVisual"></div></section>
 </main>
 <div class="error" id="error" hidden></div>
 <script>
@@ -98,8 +98,8 @@ function render(state) {
   renderScores(state.teams);
   renderBoard(state);
   $("specialPanel").hidden=!state.miniGame&&!state.finalPhase;
-  if(state.miniGame){const m=state.miniGame,d=m.publicData||{};$("specialTitle").textContent="BONUS CHALLENGE";let detail=({wheel:"🎡 WHEEL OF FORTUNE",lightning:"⚡ LIGHTNING ROUND",mystery:"🎁 MYSTERY BOX",double:"⚖️ DOUBLE OR NOTHING"}[m.type]||"MINI-GAME");if(m.type==="wheel"&&d.result)detail+=" — "+d.result;if(m.type==="mystery"&&d.result)detail+=" — "+d.result;if(m.type==="double")detail+=" — "+d.question;if(m.type==="lightning")detail+=" — "+(d.index<5?d.questions[d.index]:"FINISHED")+" ("+d.correct+"/5)";$("specialText").textContent=m.teamName+" — "+detail;}
-  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=["reveal","complete"].includes(state.finalPhase)?(state.finalAnswer||"Final answer revealed"):(state.finalQuestion?.prompt||"Teams are placing their wagers");}
+  if(state.miniGame){const m=state.miniGame,d=m.publicData||{};$("specialTitle").textContent="BONUS CHALLENGE";let detail=({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[m.type]||"MINI-GAME");if(m.type==="wheel"&&d.result)detail+=" — "+d.result;if(m.type==="mystery"&&d.result)detail+=" — "+d.result;if(m.type==="double")detail+=" — "+d.question;if(m.type==="lightning")detail+=" — "+(d.index<5?d.questions[d.index]:"FINISHED")+" ("+d.correct+"/5)";$("specialText").textContent=m.teamName+" — "+detail;$("specialVisual").innerHTML="";if(m.type==="wheel"){const wheel=document.createElement("div");wheel.className="wheel"+(d.spun?" spin":"");wheel.textContent="★";$("specialVisual").append(wheel);}else{const visual=document.createElement("div");visual.className="mini-icon";visual.textContent=({lightning:"⚡",mystery:"🎁",double:"⚖️"}[m.type]||"🏆");$("specialVisual").append(visual);}}
+  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=["reveal","complete"].includes(state.finalPhase)?(state.finalAnswer||"Final answer revealed"):(state.finalQuestion?.prompt||"Teams are placing their wagers");$("specialVisual").innerHTML=state.finalPhase==="complete"?"🏆":"";}
   if (state.question) {
     $("questionMeta").textContent = state.question.category + "  •  $" + state.question.value;
     $("questionText").textContent = state.question.prompt;
@@ -107,6 +107,7 @@ function render(state) {
     $("buzzStatus").textContent = first ? first.name + " BUZZED IN — ANSWER NOW" :
       (state.buzzerOpen ? "BUZZERS ARE OPEN" : "WAITING FOR THE BUZZER");
   } else if(!state.miniGame&&!state.finalPhase) {
+    $("specialVisual").innerHTML="";
     $("questionMeta").textContent = "THE NEXT CLUE";
     $("questionText").innerHTML = '<span class="waiting">Choose a category and point value</span>';
     $("buzzStatus").textContent = "";
