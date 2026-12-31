@@ -121,7 +121,11 @@ function renderHost(s) {
   $("miniPanel").classList.toggle("hidden",!s.miniGame);
   if(s.miniGame){$("miniTitle").textContent=s.miniGame.type.toUpperCase()+" — "+s.miniGame.teamName;$("miniDescription").textContent="Mini-game started automatically. Complete the challenge and enter its point result.";}
   $("finalPanel").classList.toggle("hidden",!s.finalPhase);
-  if(s.finalPhase){$("finalSetup").classList.toggle("hidden",s.finalPhase!=="wager");$("finalReveal").classList.toggle("hidden",s.finalPhase!=="question");$("finalTeams").innerHTML=(s.finalSubmissions||[]).map(x=>"<p>"+escapeHtml(x.teamName)+": "+(s.finalPhase==="reveal"?escapeHtml(x.answer||"No answer")+" — wager "+x.wager:"Submission "+(x.submitted?"received":"pending"))+"</p>").join("");}
+  if(s.finalPhase){
+    $("finalSetup").classList.toggle("hidden",s.finalPhase!=="wager");
+    $("finalReveal").classList.toggle("hidden",s.finalPhase!=="question");
+    $("finalTeams").innerHTML=s.teams.map(t=>{const sub=(s.finalSubmissions||[]).find(x=>x.teamId===t.id);if(s.finalPhase==="question")return "<div class='team'><strong>"+escapeHtml(t.name)+"</strong><input class='field' id='wager-"+t.id+"' type='number' min='0' max='"+Math.max(0,t.score)+"' placeholder='Wager (max "+t.score+")'><input class='field' id='answer-"+t.id+"' placeholder='Team answer'><button onclick='submitFinal("+JSON.stringify(t.id)+")'>SAVE SUBMISSION</button></div>";if(s.finalPhase==="reveal")return "<div class='team'><strong>"+escapeHtml(t.name)+"</strong><p>Wager: "+(sub?.wager??0)+" | Answer: "+escapeHtml(sub?.answer||"No answer")+"</p><div class='row'><button class='success' onclick='judgeFinal("+JSON.stringify(t.id)+",true)'>CORRECT</button><button class='danger' onclick='judgeFinal("+JSON.stringify(t.id)+",false)'>WRONG</button></div></div>";return "<p>"+escapeHtml(t.name)+" — "+(sub?"submitted":"not submitted")+"</p>";}).join("");
+  }
 
   renderBoard(s);
   const question = s.question;
@@ -247,6 +251,8 @@ $("exportJson").onclick=()=>downloadFile("jeopardy-question-bank.json",JSON.stri
 $("importExcel").onclick=()=>$("bankFile").click();
 $("exportExcel").onclick=()=>{if(!window.XLSX)return alert("Excel library unavailable.");const wb=XLSX.utils.book_new();bank.rounds.forEach((r,i)=>{const rows=[["Category","Points","Question","Answer","Alternative Answers","Notes"]];r.categories.forEach(cat=>cat.questions.forEach(q=>rows.push([cat.name,q.value,q.question,q.answer,(q.acceptedAnswers||[]).join("|"),q.notes||""])));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),i?"Round 2":"Round 1");});XLSX.writeFile(wb,"jeopardy-question-bank.xlsx");};
 $("bankFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.name.endsWith(".json"))bank=JSON.parse(await file.text());else{const wb=XLSX.read(await file.arrayBuffer()),rounds=[];for(let i=0;i<2;i++){const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]],{header:1}),groups=new Map();rows.slice(1).forEach(row=>{const [cat,val,q,a,alts,notes]=row;if(!cat)return;if(!groups.has(String(cat)))groups.set(String(cat),[]);groups.get(String(cat)).push({value:Number(val),question:String(q||""),answer:String(a||""),acceptedAnswers:String(alts||"").split("|").filter(Boolean),notes:String(notes||"")});});rounds.push({id:"round-"+(i+1),name:i?"Double Jeopardy":"Jeopardy",categories:[...groups].map(([name,questions])=>({name,questions}))});}bank={version:1,rounds,finalJeopardy:bank.finalJeopardy||{category:"",question:"",answer:"",acceptedAnswers:[]}};}if(bank.rounds?.length!==2||bank.rounds.some(r=>r.categories?.length!==6||r.categories.some(x=>x.questions?.length!==5)))throw Error("Workbook must have 2 sheets, each with 6 categories and 5 questions.");localStorage.setItem("jeopardyQuestionBank",JSON.stringify(bank));$("bankStatus").textContent="Imported and saved locally. Start a new game to use it.";}catch(err){alert("Import failed: "+err.message);}e.target.value="";};
+window.submitFinal=async id=>{const wager=Number(document.getElementById("wager-"+id).value),answer=document.getElementById("answer-"+id).value;await ack("host:final:submit",{code,teamId:id,wager,answer});};
+window.judgeFinal=async(id,correct)=>ack("host:final:judge",{code,teamId:id,correct});
 const params = new URLSearchParams(location.search);
 if (params.get("room")) {
   $("roomInput").value = params.get("room");
