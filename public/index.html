@@ -42,7 +42,7 @@
     <div class="row" style="justify-content:space-between"><h2>HOST CONTROL ROOM</h2><span class="status" id="hostRoom"></span></div>
     <div class="row" style="margin:12px 0"><button id="displayBtn" class="secondary">OPEN TV DISPLAY ↗</button><span class="muted">Open this on the TV; keep this window for host controls.</span></div>
     <div class="row"><img id="qr" class="qr" alt="Join QR code"><div><h3>Scan to join</h3><p class="muted">One phone per team. Up to four teams.</p><p id="joinUrl" class="muted" style="overflow-wrap:anywhere"></p></div></div>
-    <div id="teamList" class="teams"></div><div class="row" style="margin-top:14px"><span class="status" id="roundBadge">ROUND 1</span><button id="nextRound" class="secondary hidden">START ROUND 2</button><button id="finalStart" class="secondary hidden">START FINAL JEOPARDY</button></div>
+    <div id="teamList" class="teams"></div><div class="row" style="margin-top:14px"><span class="status" id="roundBadge">ROUND 1</span><button id="restartGame" class="secondary">RESTART GAME</button><button id="quitGame" class="danger">QUIT GAME</button><button id="nextRound" class="secondary hidden">START ROUND 2</button><button id="finalStart" class="secondary hidden">START FINAL JEOPARDY</button></div>
   </div>
   <div id="hostQuestion" class="panel hidden"><div class="center">
     <div class="gold" id="qCategory"></div><h1 id="qValue"></h1><div class="question" id="qPrompt"></div>
@@ -203,6 +203,7 @@ socket.on("connect", async () => {
     localStorage.removeItem("jeopardyTeamId");
   }
 });
+socket.on("room:ended",()=>{localStorage.removeItem("jeopardyHostRoom");localStorage.removeItem("jeopardyHostToken");localStorage.removeItem("jeopardyTeamRoom");localStorage.removeItem("jeopardyTeamId");code=null;role=null;teamId=null;teamName=null;state=null;show("home");$("roomBadge").textContent="GAME CLOSED";$("homeError").textContent="The host has closed this game.";});
 socket.on("state", render);
 socket.on("host:private-state", s => { if (role === "host") renderHost(s); });
 
@@ -252,6 +253,8 @@ $("buzz").onclick = () => {
     if ((!result || !result.ok) && state) renderPlayer(state);
   });
 };
+$("restartGame").onclick=async()=>{if(!confirm("Restart the game? This resets all scores, used clues and rounds, but keeps the teams and question bank."))return;const result=await ack("host:restart",{code});if(!result?.ok)alert(result?.error||"Could not restart game.");};
+$("quitGame").onclick=async()=>{if(!confirm("Quit this game? All teams and the TV display will be disconnected, and this room will be closed."))return;const result=await ack("host:quit",{code});if(result?.ok){localStorage.removeItem("jeopardyHostRoom");localStorage.removeItem("jeopardyHostToken");location.reload();}else alert(result?.error||"Could not quit game.");};
 $("nextRound").onclick=()=>ack("host:next-round",{code});
 $("finishMini").onclick=()=>ack("host:minigame:finish",{code,delta:Number($("miniDelta").value)});
 $("finalStart").onclick=()=>ack("host:final:start",{code});
