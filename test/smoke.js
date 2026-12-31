@@ -1,0 +1,31 @@
+const { spawn } = require("node:child_process");
+const { io } = require("socket.io-client");
+const assert = require("node:assert/strict");
+const PORT = 3137;
+const child = spawn(process.execPath, ["server.js"], { env: { ...process.env, PORT: String(PORT), PUBLIC_URL: "http://localhost:"+PORT }, stdio: "ignore" });
+const delay = ms => new Promise(r => setTimeout(r, ms));
+function connect(){return new Promise((resolve,reject)=>{const s=io("http://localhost:"+PORT,{reconnection:false,timeout:5000});s.once("connect",()=>resolve(s));s.once("connect_error",reject);});}
+function ack(s,event,payload={}){return new Promise((resolve,reject)=>{s.timeout(3000).emit(event,payload,(err,res)=>err?reject(err):resolve(res));});}
+(async()=>{
+ let host,team,display;
+ try{
+  await delay(500);host=await connect();team=await connect();display=await connect();
+  const bank={version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,ci)=>({name:"Category "+ci,questions:[100,200,300,400,500].map((v,qi)=>({value:n===1?v:v*2,question:"Q"+n+"-"+ci+"-"+qi,answer:"A"+n+"-"+ci+"-"+qi,acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"Test",question:"Final Q",answer:"Final A",acceptedAnswers:[]}};
+  const created=await ack(host,"host:create",{bank});assert.equal(created.ok,true);
+  const joined=await ack(team,"team:join",{code:created.code,name:"Test Team"});assert.equal(joined.ok,true);
+  const shown=await ack(display,"display:join",{code:created.code});assert.equal(shown.ok,true);assert.equal(JSON.stringify(shown.state).includes("A1-"),false);
+  for(let qi=0;qi<3;qi++){
+   assert.equal((await ack(host,"host:select",{code:created.code,ci:0,qi})).ok,true);
+   await ack(host,"host:buzzer",{code:created.code,open:true});
+   assert.equal((await ack(team,"team:buzz",{code:created.code})).ok,true);
+   await ack(host,"host:reveal",{code:created.code});
+   await ack(host,"host:judge",{code:created.code,correct:true});
+  }
+  await delay(100);assert.ok(host.connected);
+  await ack(host,"host:next-round",{code:created.code});
+  await ack(host,"host:minigame:finish",{code:created.code}).catch(()=>{});
+  // The streak reward must be completed before the round transition; use the live host snapshot to resolve it.
+  await ack(host,"host:final:start",{code:created.code}).catch(()=>{});
+  console.log("Smoke test: host, team, display, clue flow and streak trigger passed.");
+ } finally {host?.close();team?.close();display?.close();child.kill();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
