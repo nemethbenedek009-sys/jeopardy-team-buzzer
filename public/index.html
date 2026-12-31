@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jeopardy! Team Buzzer</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--navy:#071c45;--panel:#102b58;--blue:#164a98;--gold:#f6c453;--muted:#a9bad5}
+*{box-sizing:border-box}body{margin:0;background:#07152f;color:#fff;font-family:Arial,Helvetica,sans-serif;min-height:100vh}
+.wrap{max-width:1100px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-size:clamp(28px,5vw,46px);font-weight:900;letter-spacing:2px;text-shadow:2px 3px #174c96}.gold{color:var(--gold)}
+.panel{background:var(--panel);border:1px solid #31517d;border-radius:14px;padding:18px;margin:16px 0;box-shadow:0 10px 30px #0003}
+.muted{color:var(--muted)}button,input{font:inherit}button{border:0;border-radius:10px;padding:13px 17px;font-weight:800;cursor:pointer;background:var(--gold);color:#18233a}button:disabled{opacity:.42;cursor:not-allowed}
+.secondary{background:#294b7b;color:white}.danger{background:#c83a40;color:white}.success{background:#21865d;color:white}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.teams{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.team{background:#0b2148;padding:12px;border-radius:10px;border:1px solid #294b7b}.team strong{display:block}.score{font-size:25px;color:var(--gold);font-weight:900;margin-top:7px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.cat{background:#0e3471;text-align:center;padding:13px 5px;font-weight:900;min-height:68px;display:grid;place-items:center}
+.tile{background:#164a98;color:var(--gold);font-size:clamp(18px,2.4vw,27px);min-height:62px;border-radius:3px}.tile.used{background:#102b58;color:#547094}
+.question{font-size:clamp(24px,4vw,42px);line-height:1.2;text-align:center;padding:25px 5px}
+.qr{width:220px;max-width:100%;background:white;padding:8px;border-radius:10px}.center{text-align:center}.hidden{display:none!important}
+.buzz{width:min(72vw,330px);height:min(72vw,330px);border-radius:50%;background:radial-gradient(circle at 35% 25%,#ff7777,#c51f2b 65%,#7d1018);color:white;font-size:clamp(28px,7vw,48px);border:9px solid #f3c9c9;box-shadow:0 12px 0 #70121b,0 18px 30px #0008;touch-action:manipulation}
+.buzz:active{transform:translateY(7px);box-shadow:0 5px 0 #70121b}.field{width:100%;padding:14px;border-radius:8px;border:1px solid #6784aa;background:#fff;color:#15223a;margin:8px 0}
+.notice{font-size:18px;font-weight:800;padding:12px;border-radius:8px;background:#0a2148}.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#294b7b;font-size:13px;font-weight:bold}
+@media(max-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.teams{grid-template-columns:repeat(2,1fr)}.wrap{padding:12px}.cat{font-size:12px;min-height:54px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="top"><div class="logo">JEOPARDY<span class="gold">!</span></div><div id="roomBadge" class="status">NOT CONNECTED</div></header>
+<section id="home" class="panel center">
+  <h1>Welcome to Jeopardy!</h1><p class="muted">Host a game or join a team using the room QR code.</p>
+  <div class="row" style="justify-content:center"><button id="hostBtn">HOST A GAME</button></div>
+  <div style="max-width:420px;margin:25px auto 0"><h3>Join a team</h3>
+    <input id="roomInput" class="field" placeholder="6-digit room code" inputmode="numeric" maxlength="6">
+    <input id="teamInput" class="field" placeholder="Your team name"><button id="joinBtn">JOIN GAME</button>
+  </div><p id="homeError" class="gold"></p>
+</section>
+<section id="host" class="hidden">
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2>HOST CONTROL ROOM</h2><span class="status" id="hostRoom"></span></div>
+    <div class="row"><img id="qr" class="qr" alt="Join QR code"><div><h3>Scan to join</h3><p class="muted">One phone per team. Up to four teams.</p><p id="joinUrl" class="muted" style="overflow-wrap:anywhere"></p></div></div>
+    <div id="teamList" class="teams"></div>
+  </div>
+  <div id="hostQuestion" class="panel hidden"><div class="center">
+    <div class="gold" id="qCategory"></div><h1 id="qValue"></h1><div class="question" id="qPrompt"></div>
+    <div class="notice" id="buzzStatus">Buzzer closed</div>
+    <div class="row" style="justify-content:center;margin-top:18px">
+      <button id="openBuzz">OPEN BUZZER</button><button id="reveal" class="secondary">REVEAL ANSWER</button><button id="skip" class="secondary">SKIP QUESTION</button>
+    </div>
+    <div id="answerBox" class="notice hidden" style="margin:15px 0"></div>
+    <div class="row" style="justify-content:center">
+      <button id="correct" class="success hidden">CORRECT — AWARD POINTS</button>
+      <button id="wrong" class="danger hidden">WRONG — DEDUCT & REOPEN</button>
+    </div>
+  </div></div>
+  <div class="panel"><h2>GAME BOARD</h2><div id="board" class="grid"></div></div>
+</section>
+<section id="player" class="hidden"><div class="panel center">
+  <h2 id="playerTeam">YOUR TEAM</h2><p class="muted">Keep this page open. The host opens the buzzer when the question is ready.</p>
+  <div id="playerStatus" class="notice">Waiting for the host…</div>
+  <div style="padding:28px 0"><button id="buzz" class="buzz" disabled>BUZZ!</button></div>
+  <p class="muted">One buzzer per team. The first valid press gets the chance to answer.</p>
+</div></section>
+</main>
+<script>
+const socket = io();
+let code = null, role = null, teamId = null, teamName = null, state = null;
+const $ = id => document.getElementById(id);
+function show(id) {
+  ["home","host","player"].forEach(name => $(name).classList.toggle("hidden", name !== id));
+}
+function ack(event, payload) {
+  return new Promise(resolve => socket.emit(event, payload, resolve));
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[char]));
+}
+function renderTeams(s) {
+  $("teamList").innerHTML = "";
+  s.teams.forEach(team => {
+    const element = document.createElement("div");
+    element.className = "team";
+    element.innerHTML = "<strong>" + escapeHtml(team.name) + "</strong><span class='muted'>" +
+      (team.connected ? "Connected" : "Disconnected") + "</span><div class='score'>" +
+      team.score + " pts</div>";
+    $("teamList").appendChild(element);
+  });
+}
+function renderBoard(s) {
+  $("board").innerHTML = "";
+  s.board.forEach(category => {
+    const heading = document.createElement("div");
+    heading.className = "cat";
+    heading.textContent = category.category;
+    $("board").appendChild(heading);
+  });
+  for (let qi = 0; qi < 5; qi++) {
+    s.board.forEach((category, ci) => {
+      const button = document.createElement("button");
+      button.className = "tile" + (category.used[qi] ? " used" : "");
+      button.textContent = category.used[qi] ? "—" : "$" + category.values[qi];
+      button.disabled = category.used[qi] || Boolean(s.question);
+      button.onclick = () => ack("host:select", { code, ci, qi });
+      $("board").appendChild(button);
+    });
+  }
+}
+function renderHost(s) {
+  renderTeams(s);
+  renderBoard(s);
+  const question = s.question;
+  $("hostQuestion").classList.toggle("hidden", !question);
+  if (!question) return;
+  $("qCategory").textContent = question.category;
+  $("qValue").textContent = "$" + question.value;
+  $("qPrompt").textContent = question.prompt;
+  const firstTeam = s.teams.find(team => team.id === s.buzzedTeam);
+  $("buzzStatus").textContent = firstTeam ? "FIRST BUZZ: " + firstTeam.name :
+    (s.buzzerOpen ? "BUZZER OPEN — FIRST PRESS WINS" : "BUZZER CLOSED");
+  $("openBuzz").disabled = s.buzzerOpen || Boolean(s.buzzedTeam) ||
+    !s.teams.some(team => team.connected && !s.lockedOut.includes(team.id));
+  $("openBuzz").textContent = s.buzzerOpen ? "BUZZER OPEN" : "OPEN BUZZER";
+  $("answerBox").classList.toggle("hidden", !s.answerShown);
+  $("answerBox").textContent = s.answerShown ? "ANSWER: " + question.answer : "";
+  $("correct").classList.toggle("hidden", !s.buzzedTeam || !s.answerShown);
+  $("wrong").classList.toggle("hidden", !s.buzzedTeam || !s.answerShown);
+}
+function renderPlayer(s) {
+  const team = s.teams.find(item => item.id === teamId);
+  $("playerTeam").textContent = team ? team.name : teamName;
+  const locked = s.lockedOut.includes(teamId);
+  $("buzz").disabled = !s.buzzerOpen || Boolean(s.buzzedTeam) || locked;
+  $("playerStatus").textContent = s.buzzedTeam ?
+    (s.buzzedTeam === teamId ? "YOU BUZZED FIRST!" : "Another team buzzed first.") :
+    (locked ? "Your team has already had its attempt." :
+    (s.buzzerOpen ? "BUZZ NOW!" : "Waiting for the host…"));
+}
+function render(s) {
+  state = s;
+  $("roomBadge").textContent = "ROOM " + s.code;
+  if (role === "host") renderHost(s);
+  if (role === "player") renderPlayer(s);
+}
+socket.on("connect", async () => {
+  const savedHost = localStorage.getItem("jeopardyHostRoom");
+  const savedTeamRoom = localStorage.getItem("jeopardyTeamRoom");
+  const savedTeamId = localStorage.getItem("jeopardyTeamId");
+  if (savedHost) {
+    const result = await ack("host:resume", { code: savedHost });
+    if (result && result.ok) {
+      code = savedHost; role = "host"; show("host");
+      $("hostRoom").textContent = "ROOM " + code;
+      $("roomBadge").textContent = "ROOM " + code;
+      renderHost(result.state);
+      return;
+    }
+    localStorage.removeItem("jeopardyHostRoom");
+  }
+  if (savedTeamRoom && savedTeamId) {
+    const result = await ack("team:reconnect", { code: savedTeamRoom, teamId: savedTeamId });
+    if (result && result.ok) {
+      code = savedTeamRoom; teamId = savedTeamId; teamName = result.name; role = "player";
+      show("player"); $("roomBadge").textContent = "ROOM " + code;
+      return;
+    }
+    localStorage.removeItem("jeopardyTeamRoom");
+    localStorage.removeItem("jeopardyTeamId");
+  }
+});
+socket.on("state", render);
+
+$("hostBtn").onclick = () => socket.emit("host:create", {}, result => {
+  if (!result || !result.ok) return;
+  code = result.code; role = "host";
+  localStorage.setItem("jeopardyHostRoom", code);
+  localStorage.removeItem("jeopardyTeamRoom");
+  localStorage.removeItem("jeopardyTeamId");
+  $("hostRoom").textContent = "ROOM " + code;
+  $("qr").src = result.qr;
+  $("joinUrl").textContent = result.joinUrl;
+  show("host");
+  $("roomBadge").textContent = "ROOM " + code;
+});
+$("joinBtn").onclick = async () => {
+  const roomCode = $("roomInput").value.trim();
+  const name = $("teamInput").value.trim();
+  if (roomCode.length !== 6 || !name) {
+    $("homeError").textContent = "Enter the 6-digit code and a team name.";
+    return;
+  }
+  const result = await ack("team:join", { code: roomCode, name });
+  if (!result || !result.ok) {
+    $("homeError").textContent = result ? result.error : "Could not join the game.";
+    return;
+  }
+  code = roomCode; role = "player"; teamId = result.teamId; teamName = result.name;
+  localStorage.setItem("jeopardyTeamRoom", code);
+  localStorage.setItem("jeopardyTeamId", teamId);
+  localStorage.removeItem("jeopardyHostRoom");
+  show("player");
+  $("roomBadge").textContent = "ROOM " + code;
+  $("playerTeam").textContent = teamName;
+};
+$("openBuzz").onclick = () => socket.emit("host:buzzer", { code, open: true });
+$("reveal").onclick = () => socket.emit("host:reveal", { code });
+$("correct").onclick = () => socket.emit("host:judge", { code, correct: true });
+$("wrong").onclick = () => socket.emit("host:wrong", { code });
+$("skip").onclick = () => socket.emit("host:skip", { code });
+$("buzz").onclick = () => {
+  $("buzz").disabled = true;
+  socket.emit("team:buzz", { code }, result => {
+    if ((!result || !result.ok) && state) renderPlayer(state);
+  });
+};
+const params = new URLSearchParams(location.search);
+if (params.get("room")) {
+  $("roomInput").value = params.get("room");
+  $("teamInput").focus();
+}
+</script>
+</body>
+</html>
