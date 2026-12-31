@@ -90,7 +90,7 @@ function renderTeams(s) {
     element.className = "team";
     element.innerHTML = "<strong>" + escapeHtml(team.name) + "</strong><span class='muted'>" +
       (team.connected ? "Connected" : "Disconnected") + "</span><div class='score'>" +
-      team.score + " pts</div>";
+      team.score + " pts</div><span class='muted'>🔥 Streak: " + (team.streak||0) + "/3</span>";
     $("teamList").appendChild(element);
   });
 }
