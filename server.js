@@ -41,14 +41,14 @@ function publicState(r){
  question:r.question?{category:r.question.category,value:r.question.value,prompt:r.question.prompt}:null,
  buzzerOpen:r.buzzerOpen,buzzedTeam:r.buzzedTeam,lockedOut:[...r.lockedOut],
  miniGame:r.miniGame?{type:r.miniGame.type,teamName:r.teams.find(t=>t.id===r.miniGame.teamId)?.name,phase:r.miniGame.phase,publicData:r.miniGame.publicData||{}}:null,
- finalPhase:r.finalPhase||null,finalCategory:r.finalCategory||null,finalQuestion:r.finalQuestion?{prompt:r.finalQuestion.prompt}:null,finalAnswer:r.finalPhase==="reveal"?r.finalQuestion?.answer:null,
+ finalPhase:r.finalPhase||null,finalCategory:r.finalCategory||null,finalQuestion:r.finalQuestion?{prompt:r.finalQuestion.prompt}:null,finalAnswer:["reveal","complete"].includes(r.finalPhase)?r.finalQuestion?.answer:null,
  finalSubmissions:r.finalSubmissions? r.finalSubmissions.map(s=>({teamId:s.teamId,teamName:r.teams.find(t=>t.id===s.teamId)?.name,submitted:!!s.answerRevealed})):[]};
 }
 function hostState(r){
  const s=publicState(r);
  return {...s,question:r.question?{...s.question,answer:r.answerShown?r.question.answer:null}:null,answerShown:r.answerShown,
  miniGame:r.miniGame?{...s.miniGame,teamId:r.miniGame.teamId,answer:r.miniGame.answer}:null,
- finalQuestion:r.finalQuestion?{...s.finalQuestion,answer:r.finalPhase==="reveal"?r.finalQuestion.answer:null}:null,
+ finalQuestion:r.finalQuestion?{...s.finalQuestion,answer:["reveal","complete"].includes(r.finalPhase)?r.finalQuestion.answer:null}:null,
  finalSubmissions:(r.finalSubmissions||[]).map(x=>({...x,teamName:r.teams.find(t=>t.id===x.teamId)?.name}))};
 }
 function emitRoom(r){io.to(r.code).emit("state",publicState(r));if(r.hostId)io.to(r.hostId).emit("host:private-state",hostState(r));}
