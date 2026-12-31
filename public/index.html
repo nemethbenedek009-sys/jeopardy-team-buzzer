@@ -71,7 +71,7 @@ const socket = io();
 let code = null, role = null, teamId = null, teamName = null, state = null;
 const blankBank=()=>({version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,i)=>({name:"Category "+(i+1),questions:[100,200,300,400,500].map(v=>({value:n===1?v:v*2,question:"",answer:"",acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"",question:"",answer:"",acceptedAnswers:[]}});
 let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}
-let lightningClock=null,lightningExpired=false;
+
 const $ = id => document.getElementById(id);
 function show(id) {
   ["home","host","player"].forEach(name => $(name).classList.toggle("hidden", name !== id));
@@ -122,17 +122,14 @@ function renderHost(s) {
   $("miniPanel").classList.toggle("hidden",!s.miniGame);
   if(s.miniGame){
     const m=s.miniGame,d=m.publicData||{};
-    $("miniTitle").textContent=({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[m.type]||"MINI-GAME")+" — "+m.teamName;
+    $("miniTitle").textContent=({wheel:"WHEEL OF FORTUNE",mystery:"MYSTERY BOX"})[m.type]||"MINI-GAME")+" — "+m.teamName;
     $("miniDescription").textContent="This challenge launched automatically after the team's three-answer streak.";
     const controls=$("miniControls");controls.innerHTML="";
-    $("miniResult").textContent=d.result?("RESULT: "+d.result):(m.type==="double"?"CORRECT ANSWER: "+(m.answer||""):(m.type==="lightning"?"CORRECT ANSWER: "+(d.lastAnswer||m.answers?.[d.index]||""):""));
-    if(m.type==="lightning"&&!d.finished){if(lightningClock)clearInterval(lightningClock);const tick=()=>{const left=Math.max(0,Math.ceil((d.deadline-Date.now())/1000));$("miniDescription").textContent="30-second sprint — "+left+" seconds remaining. Correct answers: "+d.correct+"/5.";if(left===0&&!lightningExpired){lightningExpired=true;ack("host:minigame:action",{code,action:"timeout"});}};tick();lightningExpired=false;lightningClock=setInterval(tick,500);}else if(lightningClock){clearInterval(lightningClock);lightningClock=null;lightningExpired=false;}
-    $("finishMini").classList.toggle("hidden",!(d.spun||d.chosen||d.resolved||d.finished));
+     $("miniResult").textContent=d.result?("RESULT: "+d.result):"";
+     $("finishMini").classList.toggle("hidden",!(d.spun||d.chosen));
     const action=(a,ch)=>ack("host:minigame:action",{code,action:a,choice:ch});
     if(m.type==="wheel"&&!d.spun){const b=document.createElement("button");b.textContent="🎡 SPIN THE WHEEL";b.onclick=()=>action("spin");controls.append(b);}
     if(m.type==="mystery"&&!d.chosen){["MYSTERY BOX A","MYSTERY BOX B","MYSTERY BOX C"].forEach((label,i)=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>action("choose",i);controls.append(b);});}
-    if(m.type==="double"){const p=document.createElement("p");p.textContent=d.question+" — wager: "+d.wager+" points";controls.append(p);const a=document.createElement("p");a.className="notice";a.textContent="HOST ANSWER: "+(m.answer||"");controls.append(a);}if(m.type==="double"&&!d.resolved){["correct","wrong"].forEach(x=>{const b=document.createElement("button");b.textContent=x==="correct"?"CORRECT (+200)":"WRONG (-200)";b.className=x==="correct"?"success":"danger";b.onclick=()=>action("resolve",x);controls.append(b);});}
-    if(m.type==="lightning"&&!d.finished){const p=document.createElement("p");p.textContent="Question "+(d.index+1)+" of 5: "+(d.questions||[])[d.index];controls.append(p);const a=document.createElement("p");a.className="notice";a.textContent="HOST ANSWER: "+(m.answers?.[d.index]||"");controls.append(a);["correct","wrong"].forEach(x=>{const b=document.createElement("button");b.textContent=x==="correct"?"CORRECT":"WRONG";b.onclick=()=>action("lightning:answer",x);controls.append(b);});const score=document.createElement("span");score.className="status";score.textContent="Correct: "+d.correct+"/5";controls.append(score);}
   }
   $("finalPanel").classList.toggle("hidden",!s.finalPhase);
   if(s.finalPhase){
