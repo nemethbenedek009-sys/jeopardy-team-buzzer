@@ -175,6 +175,9 @@ function render(s) {
   if (role === "player") renderPlayer(s);
 }
 socket.on("connect", async () => {
+  $("roomBadge").textContent = "CONNECTED";
+  $("hostBtn").disabled = false;
+  $("homeError").textContent = "";
   const savedHost = localStorage.getItem("jeopardyHostRoom");
   const savedHostToken = localStorage.getItem("jeopardyHostToken");
   const savedTeamRoom = localStorage.getItem("jeopardyTeamRoom");
@@ -206,19 +209,49 @@ socket.on("room:ended",()=>{localStorage.removeItem("jeopardyHostRoom");localSto
 socket.on("state", render);
 socket.on("host:private-state", s => { if (role === "host") renderHost(s); });
 
-$("hostBtn").onclick = () => socket.emit("host:create", {bank}, result => {
-  if (!result || !result.ok) return;
-  code = result.code; role = "host";
-  localStorage.setItem("jeopardyHostRoom", code);
-  localStorage.setItem("jeopardyHostToken", result.hostToken);
-  localStorage.removeItem("jeopardyTeamRoom");
-  localStorage.removeItem("jeopardyTeamId");
-  $("hostRoom").textContent = "ROOM " + code;
-  $("qr").src = result.qr;
-  $("joinUrl").textContent = result.joinUrl;
-  show("host");
-  $("roomBadge").textContent = "ROOM " + code;
+$("hostBtn").disabled = !socket.connected;
+socket.on("disconnect", () => {
+  $("roomBadge").textContent = "RECONNECTING…";
+  $("hostBtn").disabled = true;
+  if (!role) $("homeError").textContent = "Connection lost. Reconnecting to the game server…";
 });
+socket.on("connect_error", () => {
+  $("roomBadge").textContent = "CONNECTION ERROR";
+  $("hostBtn").disabled = true;
+  if (!role) $("homeError").textContent = "Could not connect to the game server. Please refresh the page and try again.";
+});
+$("hostBtn").onclick = () => {
+  if (!socket.connected) {
+    $("homeError").textContent = "Not connected to the game server yet. Please wait a moment and try again.";
+    return;
+  }
+  const button = $("hostBtn");
+  button.disabled = true;
+  button.textContent = "CREATING GAME…";
+  $("homeError").textContent = "";
+  socket.timeout(12000).emit("host:create", {bank}, (err, result) => {
+    button.disabled = !socket.connected;
+    button.textContent = "HOST A GAME";
+    if (err) {
+      $("homeError").textContent = "The server did not respond. Please try again.";
+      return;
+    }
+    if (!result || !result.ok) {
+      $("homeError").textContent = result?.error || "Could not create the game. Please try again.";
+      return;
+    }
+    code = result.code; role = "host";
+    localStorage.setItem("jeopardyHostRoom", code);
+    localStorage.setItem("jeopardyHostToken", result.hostToken);
+    localStorage.removeItem("jeopardyTeamRoom");
+    localStorage.removeItem("jeopardyTeamId");
+    $("hostRoom").textContent = "ROOM " + code;
+    $("qr").src = result.qr;
+    $("joinUrl").textContent = result.joinUrl;
+    show("host");
+    $("roomBadge").textContent = "ROOM " + code;
+  });
+};
 $("joinBtn").onclick = async () => {
   const roomCode = $("roomInput").value.trim();
   const name = $("teamInput").value.trim();
