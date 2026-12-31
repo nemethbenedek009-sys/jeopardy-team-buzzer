@@ -1,0 +1,23 @@
+name: Jeopardy 2.0 smoke tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/jeopardy-2-rounds-minigames]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm install --no-save socket.io-client
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check test/smoke.js
+          node -e "const fs=require('fs');for(const f of ['public/index.html','public/display.html']){const h=fs.readFileSync(f,'utf8');const m=h.match(/<script>([\\s\\S]*?)<\\/script>/);if(!m)throw Error('Inline script not found: '+f);const p='/tmp/'+f.split('/').pop()+'.js';fs.writeFileSync(p,m[1]);require('child_process').execFileSync(process.execPath,['--check',p]);}"
+      - name: Run real-time game smoke test
+        run: node test/smoke.js
