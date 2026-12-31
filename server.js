@@ -57,7 +57,13 @@ function closeQuestion(r){r.used.push(r.roundIndex+"-"+r.question.ci+"-"+r.quest
 function startMiniGame(r,team){
  const types=["wheel","lightning","mystery","double"];
  const type=types[Math.floor(Math.random()*types.length)];
- r.miniGame={type,teamId:team.id,phase:"playing",publicData:{teamName:team.name},answer:null};
+ const lightning=[["Which planet is known as the Red Planet?","Mars"],["How many sides does a hexagon have?","Six"],["What is the capital of Japan?","Tokyo"],["Which gas do plants absorb?","Carbon dioxide"],["How many minutes are in two hours?","120"]];
+ const publicData={teamName:team.name};
+ if(type==="lightning")Object.assign(publicData,{questions:lightning.map(x=>x[0]),index:0,correct:0,seconds:30});
+ if(type==="double")Object.assign(publicData,{question:"What is the square root of 225?",wager:200});
+ if(type==="wheel")Object.assign(publicData,{spun:false});
+ if(type==="mystery")Object.assign(publicData,{chosen:false});
+ r.miniGame={type,teamId:team.id,phase:"playing",publicData,answer:type==="double"?"15":null,delta:0};
  r.question=null;r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];
 }
 io.on("connection",socket=>{
@@ -82,7 +88,23 @@ io.on("connection",socket=>{
  socket.on("host:wrong",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question||!r.buzzedTeam||!r.answerShown)return;const t=r.teams.find(x=>x.id===r.buzzedTeam);if(t){t.score-=r.question.value;t.streak=0;r.lockedOut.push(t.id);}r.buzzedTeam=null;r.answerShown=false;r.buzzerOpen=r.teams.some(x=>x.socketId&&!r.lockedOut.includes(x.id));emitRoom(r);cb?.({ok:true});});
  socket.on("host:skip",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question)return;closeQuestion(r);emitRoom(r);cb?.({ok:true});});
  socket.on("host:next-round",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||r.question||r.miniGame||r.roundIndex!==0)return;r.roundIndex=1;emitRoom(r);cb?.({ok:true});});
- socket.on("host:minigame:finish",({code,delta},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.miniGame)return;const t=r.teams.find(x=>x.id===r.miniGame.teamId);const d=Math.max(-500,Math.min(1000,Math.round(Number(delta)||0)));if(t)t.score+=d;r.miniGame=null;emitRoom(r);cb?.({ok:true});});
+ socket.on("host:minigame:action",({code,action,choice},cb)=>{
+  const r=rooms.get(String(code));if(!isHost(r,socket)||!r.miniGame)return cb?.({ok:false});
+  const m=r.miniGame;
+  if(m.type==="wheel"&&action==="spin"&&!m.publicData.spun){
+   const prizes=[{label:"+100 POINTS",delta:100},{label:"+200 POINTS",delta:200},{label:"+300 POINTS",delta:300},{label:"STEAL 100 POINTS",delta:100},{label:"NO BONUS",delta:0},{label:"-100 POINTS",delta:-100}];
+   const p=prizes[Math.floor(Math.random()*prizes.length)];m.publicData={...m.publicData,spun:true,result:p.label};m.delta=p.delta;
+  } else if(m.type==="mystery"&&action==="choose"&&!m.publicData.chosen){
+   const prizes=[{label:"GOLD CHEST — +300",delta:300},{label:"EMPTY CHEST — 0",delta:0},{label:"TRICK CHEST — -100",delta:-100}];const p=prizes[Math.max(0,Math.min(2,Number(choice)||0))];m.publicData={...m.publicData,chosen:true,result:p.label};m.delta=p.delta;
+  } else if(m.type==="double"&&action==="resolve"){
+   m.delta=choice==="correct"?200:-200;m.publicData={...m.publicData,resolved:true,result:choice==="correct"?"CORRECT — +200":"INCORRECT — -200"};
+  } else if(m.type==="lightning"&&action==="lightning:answer"&&m.publicData.index<5){
+   const correct=choice==="correct";m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";
+   if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
+  } else return cb?.({ok:false,error:"That action is not available."});
+  emitRoom(r);cb?.({ok:true,delta:m.delta});
+ });
+ socket.on("host:minigame:finish",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.miniGame)return;const t=r.teams.find(x=>x.id===r.miniGame.teamId);if(!r.miniGame.publicData.finished&&!r.miniGame.publicData.resolved&&!r.miniGame.publicData.spun&&!r.miniGame.publicData.chosen)return cb?.({ok:false,error:"Complete the mini-game first."});if(t)t.score+=r.miniGame.delta||0;r.miniGame=null;emitRoom(r);cb?.({ok:true});});
  socket.on("host:final:start",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||r.roundIndex!==1||r.question||r.miniGame)return;r.finalPhase="wager";r.finalSubmissions=[];emitRoom(r);cb?.({ok:true});});
  socket.on("host:final:setup",({code,category,question,answer},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||r.finalPhase!=="wager")return;r.finalCategory=String(category||"Final Jeopardy");r.finalQuestion={prompt:String(question||""),answer:String(answer||"")};r.finalPhase="question";emitRoom(r);cb?.({ok:true});});
  socket.on("host:final:submit",({code,teamId,wager,answer},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!["question","answers"].includes(r.finalPhase))return;const t=r.teams.find(x=>x.id===teamId);if(!t)return;const w=Math.max(0,Math.min(t.score,Math.round(Number(wager)||0)));const old=r.finalSubmissions.find(x=>x.teamId===teamId);const item={teamId,wager:w,answer:String(answer||""),answerRevealed:false};if(old)Object.assign(old,item);else r.finalSubmissions.push(item);emitRoom(r);cb?.({ok:true});});
