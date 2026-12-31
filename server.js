@@ -79,13 +79,11 @@ function publicState(room) {
     question: room.question ? {
       category: room.question.category,
       value: room.question.value,
-      prompt: room.question.prompt,
-      answer: room.answerShown ? room.question.answer : null
+      prompt: room.question.prompt
     } : null,
     used: [...room.used],
     buzzerOpen: room.buzzerOpen,
     buzzedTeam: room.buzzedTeam,
-    answerShown: room.answerShown,
     lockedOut: [...room.lockedOut],
     board: questions.map((category, ci) => ({
       category: category.category,
@@ -95,8 +93,18 @@ function publicState(room) {
   };
 }
 
+function hostState(room) {
+  const state = publicState(room);
+  return {
+    ...state,
+    question: room.question ? { ...state.question, answer: room.answerShown ? room.question.answer : null } : null,
+    answerShown: room.answerShown
+  };
+}
+
 function emitRoom(room) {
   io.to(room.code).emit("state", publicState(room));
+  if (room.hostId) io.to(room.hostId).emit("host:private-state", hostState(room));
 }
 
 function isHost(room, socket) {
@@ -132,8 +140,16 @@ io.on("connection", socket => {
     if (!room || !hostToken || room.hostToken !== hostToken) return callback?.({ ok: false, error: "Host session not found or expired." });
     room.hostId = socket.id;
     socket.join(room.code);
-    callback?.({ ok: true, state: publicState(room) });
+    callback?.({ ok: true, state: hostState(room) });
     emitRoom(room);
+  });
+
+  socket.on("display:join", ({ code }, callback) => {
+    const room = rooms.get(String(code));
+    if (!room) return callback?.({ ok: false, error: "Game room not found. Check the room code on the host screen." });
+    socket.data.displayRoom = room.code;
+    socket.join(room.code);
+    callback?.({ ok: true, state: publicState(room) });
   });
 
   socket.on("team:join", ({ code, name }, callback) => {
