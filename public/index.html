@@ -122,7 +122,7 @@ function renderHost(s) {
   $("miniPanel").classList.toggle("hidden",!s.miniGame);
   if(s.miniGame){
     const m=s.miniGame,d=m.publicData||{};
-    $("miniTitle").textContent=({wheel:"WHEEL OF FORTUNE",mystery:"MYSTERY BOX"})[m.type]||"MINI-GAME")+" — "+m.teamName;
+    $("miniTitle").textContent=(({wheel:"WHEEL OF FORTUNE",mystery:"MYSTERY BOX"})[m.type]||"MINI-GAME")+" — "+m.teamName;
     $("miniDescription").textContent="This challenge launched automatically after the team's three-answer streak.";
     const controls=$("miniControls");controls.innerHTML="";
      $("miniResult").textContent=d.result?("RESULT: "+d.result):"";
