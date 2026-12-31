@@ -276,4 +276,4 @@ io.on("connection", socket => {
   });
 });
 
-server.listen(PORT, () => console.log("Jeopardy Buzzer running on port " + PORT));
+server.listen(PORT, "0.0.0.0", () => console.log("Jeopardy Buzzer running on port " + PORT));
