@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jeopardy! Team Buzzer</title>
 <script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--navy:#071c45;--panel:#102b58;--blue:#164a98;--gold:#f6c453;--muted:#a9bad5}
 *{box-sizing:border-box}body{margin:0;background:#07152f;color:#fff;font-family:Arial,Helvetica,sans-serif;min-height:100vh}
@@ -21,7 +22,7 @@
 .qr{width:220px;max-width:100%;background:white;padding:8px;border-radius:10px}.center{text-align:center}.hidden{display:none!important}
 .buzz{width:min(72vw,330px);height:min(72vw,330px);border-radius:50%;background:radial-gradient(circle at 35% 25%,#ff7777,#c51f2b 65%,#7d1018);color:white;font-size:clamp(28px,7vw,48px);border:9px solid #f3c9c9;box-shadow:0 12px 0 #70121b,0 18px 30px #0008;touch-action:manipulation}
 .buzz:active{transform:translateY(7px);box-shadow:0 5px 0 #70121b}.field{width:100%;padding:14px;border-radius:8px;border:1px solid #6784aa;background:#fff;color:#15223a;margin:8px 0}
-.notice{font-size:18px;font-weight:800;padding:12px;border-radius:8px;background:#0a2148}.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#294b7b;font-size:13px;font-weight:bold}
+.notice{font-size:18px;font-weight:800;padding:12px;border-radius:8px;background:#0a2148}.clue-image{display:block;max-width:min(100%,760px);max-height:48vh;object-fit:contain;margin:16px auto;border-radius:12px;border:2px solid #6784aa;background:#07152f}.image-preview{display:block;max-width:260px;max-height:180px;object-fit:contain;border-radius:8px;margin:8px 0}.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#294b7b;font-size:13px;font-weight:bold}
 @media(max-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.teams{grid-template-columns:repeat(2,1fr)}.wrap{padding:12px}.cat{font-size:12px;min-height:54px}}
 </style>
 </head>
@@ -41,10 +42,10 @@
     <div class="row" style="justify-content:space-between"><h2>HOST CONTROL ROOM</h2><span class="status" id="hostRoom"></span></div>
     <div class="row" style="margin:12px 0"><button id="displayBtn" class="secondary">OPEN TV DISPLAY ↗</button><span class="muted">Open this on the TV; keep this window for host controls.</span></div>
     <div class="row"><img id="qr" class="qr" alt="Join QR code"><div><h3>Scan to join</h3><p class="muted">One phone per team. Up to four teams.</p><p id="joinUrl" class="muted" style="overflow-wrap:anywhere"></p></div></div>
-    <div id="teamList" class="teams"></div>
+    <div id="teamList" class="teams"></div><div class="row" style="margin-top:14px"><span class="status" id="roundBadge">ROUND 1</span><button id="restartGame" class="secondary">RESTART GAME</button><button id="quitGame" class="danger">QUIT GAME</button><button id="nextRound" class="secondary hidden">START ROUND 2</button><button id="finalStart" class="secondary hidden">START FINAL JEOPARDY</button></div>
   </div>
   <div id="hostQuestion" class="panel hidden"><div class="center">
-    <div class="gold" id="qCategory"></div><h1 id="qValue"></h1><div class="question" id="qPrompt"></div>
+    <div class="gold" id="qCategory"></div><h1 id="qValue"></h1><div class="question" id="qPrompt"></div><img id="qImage" class="clue-image hidden" alt="Picture clue">
     <div class="notice" id="buzzStatus">Buzzer closed</div>
     <div class="row" style="justify-content:center;margin-top:18px">
       <button id="openBuzz">OPEN BUZZER</button><button id="reveal" class="secondary">REVEAL ANSWER</button><button id="skip" class="secondary">SKIP QUESTION</button>
@@ -56,6 +57,7 @@
     </div>
   </div></div>
   <div class="panel"><h2>GAME BOARD</h2><div id="board" class="grid"></div></div>
+<div class="panel"><h2>QUESTION BANK</h2><p class="muted">Edit locally or import/export Excel. Changes apply to the next game.</p><div class="row"><button id="editBank" class="secondary">OPEN EDITOR</button><button id="importExcel" class="secondary">IMPORT EXCEL</button><button id="importJson" class="secondary">IMPORT JSON</button><button id="exportExcel" class="secondary">EXPORT EXCEL</button><button id="exportJson" class="secondary">BACKUP JSON</button><input id="bankFile" type="file" accept=".xlsx,.xls,.json" class="hidden"></div><div id="bankEditor" class="hidden"><div class="row"><select id="editRound" class="field"><option value="0">Round 1 — Jeopardy</option><option value="1">Round 2 — Double Jeopardy</option></select><select id="editCategory" class="field"></select><select id="editValue" class="field"></select></div><input id="editCategoryName" class="field" placeholder="Category name"><textarea id="editQuestion" class="field" rows="3" placeholder="Question / optional prompt"></textarea><label class="muted" for="editImage">Picture clue (optional — upload an image)</label><input id="editImage" class="field" type="file" accept="image/*"><img id="editImagePreview" class="image-preview hidden" alt="Selected picture clue preview"><button id="removeImage" class="secondary" type="button">REMOVE IMAGE</button><input id="editAnswer" class="field" placeholder="Correct answer"><input id="editAlternatives" class="field" placeholder="Accepted alternatives, separated by |"><textarea id="bankJson" class="field hidden" rows="10" spellcheck="false"></textarea><div class="row"><button id="loadClue" class="secondary">LOAD SELECTED CLUE</button><button id="saveClue">SAVE SELECTED CLUE</button><button id="showJson" class="secondary">ADVANCED JSON</button></div><div class="row"><button id="saveBank" class="success">SAVE QUESTION BANK</button><button id="cancelBank" class="secondary">CLOSE</button></div><p id="bankStatus"></p></div></div><div id="miniPanel" class="panel hidden"><h2 id="miniTitle">MINI-GAME</h2><p id="miniDescription"></p><div id="miniControls" class="row"></div><p id="miniResult" class="notice"></p><button id="finishMini" class="success hidden">AWARD RESULT & RETURN TO BOARD</button></div><div id="finalPanel" class="panel hidden"><h2>FINAL JEOPARDY</h2><div id="finalSetup"><input id="finalCategory" class="field" placeholder="Category"><input id="finalPrompt" class="field" placeholder="Question"><input id="finalAnswer" class="field" placeholder="Answer"><button id="finalSet">SET FINAL QUESTION</button></div><div id="finalTeams"></div><button id="finalReveal" class="secondary hidden">REVEAL ANSWERS</button></div>
 </section>
 <section id="player" class="hidden"><div class="panel center">
   <h2 id="playerTeam">YOUR TEAM</h2><p class="muted">Keep this page open. The host opens the buzzer when the question is ready.</p>
@@ -67,6 +69,9 @@
 <script>
 const socket = io();
 let code = null, role = null, teamId = null, teamName = null, state = null;
+const blankBank=()=>({version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,i)=>({name:"Category "+(i+1),questions:[100,200,300,400,500].map(v=>({value:n===1?v:v*2,question:"",answer:"",acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"",question:"",answer:"",acceptedAnswers:[]}});
+let bank;try{bank=JSON.parse(localStorage.getItem("jeopardyQuestionBank"))||blankBank();}catch{bank=blankBank();}
+
 const $ = id => document.getElementById(id);
 function show(id) {
   ["home","host","player"].forEach(name => $(name).classList.toggle("hidden", name !== id));
@@ -86,7 +91,7 @@ function renderTeams(s) {
     element.className = "team";
     element.innerHTML = "<strong>" + escapeHtml(team.name) + "</strong><span class='muted'>" +
       (team.connected ? "Connected" : "Disconnected") + "</span><div class='score'>" +
-      team.score + " pts</div>";
+      team.score + " pts</div><span class='muted'>🔥 Streak: " + (team.streak||0) + "/3</span>";
     $("teamList").appendChild(element);
   });
 }
@@ -111,6 +116,28 @@ function renderBoard(s) {
 }
 function renderHost(s) {
   renderTeams(s);
+  $("roundBadge").textContent="ROUND "+(s.roundIndex+1)+" — "+s.roundName;
+  $("nextRound").classList.toggle("hidden",s.roundIndex!==0);
+  $("finalStart").classList.toggle("hidden",s.roundIndex!==1||!!s.finalPhase);
+  $("miniPanel").classList.toggle("hidden",!s.miniGame);
+  if(s.miniGame){
+    const m=s.miniGame,d=m.publicData||{};
+    $("miniTitle").textContent=(({wheel:"WHEEL OF FORTUNE",mystery:"MYSTERY BOX"})[m.type]||"MINI-GAME")+" — "+m.teamName;
+    $("miniDescription").textContent="This challenge launched automatically after the team's three-answer streak.";
+    const controls=$("miniControls");controls.innerHTML="";
+     $("miniResult").textContent=d.result?("RESULT: "+d.result):"";
+     $("finishMini").classList.toggle("hidden",!(d.spun||d.chosen));
+    const action=(a,ch)=>ack("host:minigame:action",{code,action:a,choice:ch});
+    if(m.type==="wheel"&&!d.spun){const b=document.createElement("button");b.textContent="🎡 SPIN THE WHEEL";b.onclick=()=>action("spin");controls.append(b);}
+    if(m.type==="mystery"&&!d.chosen){["MYSTERY BOX A","MYSTERY BOX B","MYSTERY BOX C"].forEach((label,i)=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>action("choose",i);controls.append(b);});}
+  }
+  $("finalPanel").classList.toggle("hidden",!s.finalPhase);
+  if(s.finalPhase){
+    $("finalSetup").classList.toggle("hidden",s.finalPhase!=="wager");
+    $("finalReveal").classList.toggle("hidden",s.finalPhase!=="question");
+    $("finalTeams").innerHTML=s.teams.map(t=>{const sub=(s.finalSubmissions||[]).find(x=>x.teamId===t.id);if(s.finalPhase==="question")return "<div class='team'><strong>"+escapeHtml(t.name)+"</strong><input class='field' id='wager-"+t.id+"' type='number' min='0' max='"+Math.max(0,t.score)+"' placeholder='Wager (max "+t.score+")'><input class='field' id='answer-"+t.id+"' placeholder='Team answer'><button onclick='submitFinal("+JSON.stringify(t.id)+")'>SAVE SUBMISSION</button></div>";if(s.finalPhase==="reveal")return "<div class='team'><strong>"+escapeHtml(t.name)+"</strong><p>Wager: "+(sub?.wager??0)+" | Answer: "+escapeHtml(sub?.answer||"No answer")+"</p><div class='row'><button class='success' onclick='judgeFinal("+JSON.stringify(t.id)+",true)'>CORRECT</button><button class='danger' onclick='judgeFinal("+JSON.stringify(t.id)+",false)'>WRONG</button></div></div>";return "<p>"+escapeHtml(t.name)+" — "+(sub?"submitted":"not submitted")+"</p>";}).join("");
+  }
+
   renderBoard(s);
   const question = s.question;
   $("hostQuestion").classList.toggle("hidden", !question);
@@ -118,6 +145,8 @@ function renderHost(s) {
   $("qCategory").textContent = question.category;
   $("qValue").textContent = "$" + question.value;
   $("qPrompt").textContent = question.prompt;
+  $("qImage").classList.toggle("hidden",!question.image);
+  if(question.image)$("qImage").src=question.image;else $("qImage").removeAttribute("src");
   const firstTeam = s.teams.find(team => team.id === s.buzzedTeam);
   $("buzzStatus").textContent = firstTeam ? "FIRST BUZZ: " + firstTeam.name :
     (s.buzzerOpen ? "BUZZER OPEN — FIRST PRESS WINS" : "BUZZER CLOSED");
@@ -146,6 +175,9 @@ function render(s) {
   if (role === "player") renderPlayer(s);
 }
 socket.on("connect", async () => {
+  $("roomBadge").textContent = "CONNECTED";
+  $("hostBtn").disabled = false;
+  $("homeError").textContent = "";
   const savedHost = localStorage.getItem("jeopardyHostRoom");
   const savedHostToken = localStorage.getItem("jeopardyHostToken");
   const savedTeamRoom = localStorage.getItem("jeopardyTeamRoom");
@@ -173,22 +205,53 @@ socket.on("connect", async () => {
     localStorage.removeItem("jeopardyTeamId");
   }
 });
+socket.on("room:ended",()=>{localStorage.removeItem("jeopardyHostRoom");localStorage.removeItem("jeopardyHostToken");localStorage.removeItem("jeopardyTeamRoom");localStorage.removeItem("jeopardyTeamId");code=null;role=null;teamId=null;teamName=null;state=null;show("home");$("roomBadge").textContent="GAME CLOSED";$("homeError").textContent="The host has closed this game.";});
 socket.on("state", render);
 socket.on("host:private-state", s => { if (role === "host") renderHost(s); });
 
-$("hostBtn").onclick = () => socket.emit("host:create", {}, result => {
-  if (!result || !result.ok) return;
-  code = result.code; role = "host";
-  localStorage.setItem("jeopardyHostRoom", code);
-  localStorage.setItem("jeopardyHostToken", result.hostToken);
-  localStorage.removeItem("jeopardyTeamRoom");
-  localStorage.removeItem("jeopardyTeamId");
-  $("hostRoom").textContent = "ROOM " + code;
-  $("qr").src = result.qr;
-  $("joinUrl").textContent = result.joinUrl;
-  show("host");
-  $("roomBadge").textContent = "ROOM " + code;
+$("hostBtn").disabled = !socket.connected;
+socket.on("disconnect", () => {
+  $("roomBadge").textContent = "RECONNECTING…";
+  $("hostBtn").disabled = true;
+  if (!role) $("homeError").textContent = "Connection lost. Reconnecting to the game server…";
 });
+socket.on("connect_error", () => {
+  $("roomBadge").textContent = "CONNECTION ERROR";
+  $("hostBtn").disabled = true;
+  if (!role) $("homeError").textContent = "Could not connect to the game server. Please refresh the page and try again.";
+});
+$("hostBtn").onclick = () => {
+  if (!socket.connected) {
+    $("homeError").textContent = "Not connected to the game server yet. Please wait a moment and try again.";
+    return;
+  }
+  const button = $("hostBtn");
+  button.disabled = true;
+  button.textContent = "CREATING GAME…";
+  $("homeError").textContent = "";
+  socket.timeout(12000).emit("host:create", {bank}, (err, result) => {
+    button.disabled = !socket.connected;
+    button.textContent = "HOST A GAME";
+    if (err) {
+      $("homeError").textContent = "The server did not respond. Please try again.";
+      return;
+    }
+    if (!result || !result.ok) {
+      $("homeError").textContent = result?.error || "Could not create the game. Please try again.";
+      return;
+    }
+    code = result.code; role = "host";
+    localStorage.setItem("jeopardyHostRoom", code);
+    localStorage.setItem("jeopardyHostToken", result.hostToken);
+    localStorage.removeItem("jeopardyTeamRoom");
+    localStorage.removeItem("jeopardyTeamId");
+    $("hostRoom").textContent = "ROOM " + code;
+    $("qr").src = result.qr;
+    $("joinUrl").textContent = result.joinUrl;
+    show("host");
+    $("roomBadge").textContent = "ROOM " + code;
+  });
+};
 $("joinBtn").onclick = async () => {
   const roomCode = $("roomInput").value.trim();
   const name = $("teamInput").value.trim();
@@ -222,6 +285,34 @@ $("buzz").onclick = () => {
     if ((!result || !result.ok) && state) renderPlayer(state);
   });
 };
+$("restartGame").onclick=async()=>{if(!confirm("Restart the game? This resets all scores, used clues and rounds, but keeps the teams and question bank."))return;const result=await ack("host:restart",{code});if(!result?.ok)alert(result?.error||"Could not restart game.");};
+$("quitGame").onclick=async()=>{if(!confirm("Quit this game? All teams and the TV display will be disconnected, and this room will be closed."))return;const result=await ack("host:quit",{code});if(result?.ok){localStorage.removeItem("jeopardyHostRoom");localStorage.removeItem("jeopardyHostToken");location.reload();}else alert(result?.error||"Could not quit game.");};
+$("nextRound").onclick=()=>ack("host:next-round",{code});
+$("finishMini").onclick=async()=>{const button=$("finishMini");button.disabled=true;const result=await ack("host:minigame:finish",{code});button.disabled=false;if(!result?.ok){alert(result?.error||"Could not finish the mini-game. Please try again.");return;}};
+$("finalStart").onclick=()=>ack("host:final:start",{code});
+$("finalSet").onclick=()=>ack("host:final:setup",{code,category:$("finalCategory").value,question:$("finalPrompt").value,answer:$("finalAnswer").value});
+$("finalReveal").onclick=()=>ack("host:final:reveal",{code});
+$("editBank").onclick=()=>{$("bankEditor").classList.remove("hidden");refreshEditor();};
+function refreshEditor(){const ri=Number($("editRound").value),round=bank.rounds[ri];$("editCategory").innerHTML="";round.categories.forEach((cat,i)=>{const o=document.createElement("option");o.value=i;o.textContent=cat.name;$("editCategory").append(o);});$("editValue").innerHTML="";round.categories[0].questions.forEach((q,i)=>{const o=document.createElement("option");o.value=i;o.textContent=q.value+" points";$("editValue").append(o);});loadClue();}
+function loadClue(){const ri=Number($("editRound").value),ci=Number($("editCategory").value||0),qi=Number($("editValue").value||0),cat=bank.rounds[ri].categories[ci],q=cat.questions[qi];$("editCategoryName").value=cat.name;$("editQuestion").value=q.question;$("editAnswer").value=q.answer;$("editImage").value="";$("editImagePreview").classList.toggle("hidden",!q.image);if(q.image)$("editImagePreview").src=q.image;else $("editImagePreview").removeAttribute("src");$("editImage").dataset.image=q.image||"";$("editAlternatives").value=(q.acceptedAnswers||[]).join("|");}
+$("editImage").onchange=()=>{const file=$("editImage").files[0];if(!file)return;if(!file.type.startsWith("image/")){alert("Please choose an image file.");return;}if(file.size>8*1024*1024){alert("Please choose an image smaller than 8 MB.");$("editImage").value="";return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);const data=canvas.toDataURL("image/jpeg",.82);$("editImage").dataset.image=data;$("editImagePreview").src=data;$("editImagePreview").classList.remove("hidden");};img.onerror=()=>alert("Could not read that image.");img.src=String(reader.result);};reader.readAsDataURL(file);};
+$("removeImage").onclick=()=>{$("editImage").value="";$("editImage").dataset.image="";$("editImagePreview").removeAttribute("src");$("editImagePreview").classList.add("hidden");};
+$("editRound").onchange=refreshEditor;
+$("editCategory").onchange=loadClue;
+$("editValue").onchange=loadClue;
+$("loadClue").onclick=loadClue;
+$("saveClue").onclick=()=>{const ri=Number($("editRound").value),ci=Number($("editCategory").value||0),qi=Number($("editValue").value||0),cat=bank.rounds[ri].categories[ci],q=cat.questions[qi];cat.name=$("editCategoryName").value.trim()||"Category "+(ci+1);q.question=$("editQuestion").value.trim();q.answer=$("editAnswer").value.trim();q.acceptedAnswers=$("editAlternatives").value.split("|").map(x=>x.trim()).filter(Boolean);q.image=$("editImage").dataset.image||"";$("editCategory").options[ci].textContent=cat.name;$("bankStatus").textContent="Clue updated in the editor. Save the bank to apply it.";}; 
+$("showJson").onclick=()=>{$("bankJson").classList.toggle("hidden");$("bankJson").value=JSON.stringify(bank,null,2);};
+$("cancelBank").onclick=()=>$("bankEditor").classList.add("hidden");
+$("saveBank").onclick=async()=>{try{const b=$("bankJson").classList.contains("hidden")?bank:JSON.parse($("bankJson").value);if(b.rounds?.length!==2||b.rounds.some(r=>r.categories?.length!==6||r.categories.some(x=>x.questions?.length!==5)))throw Error("Need 2 rounds, 6 categories and 5 questions per category.");bank=b;localStorage.setItem("jeopardyQuestionBank",JSON.stringify(bank));if(code&&role==="host"){const result=await ack("host:bank:update",{code,bank});$("bankStatus").textContent=result?.ok?"Saved locally and applied to this room.":"Saved locally; active room: "+(result?.error||"not updated");}else $("bankStatus").textContent="Saved locally for the next game.";}catch(e){$("bankStatus").textContent="Invalid bank: "+e.message;}};
+function downloadFile(name,data,type){const a=document.createElement("a"),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
+$("exportJson").onclick=()=>downloadFile("jeopardy-question-bank.json",JSON.stringify(bank,null,2),"application/json");
+$("importExcel").onclick=()=>{$("bankFile").accept=".xlsx,.xls";$("bankFile").click();};
+$("importJson").onclick=()=>{$("bankFile").accept=".json,application/json";$("bankFile").click();};
+$("exportExcel").onclick=()=>{if(!window.XLSX)return alert("Excel library unavailable.");const wb=XLSX.utils.book_new();bank.rounds.forEach((r,i)=>{const rows=[["Category","Points","Question","Answer","Alternative Answers","Notes"]];r.categories.forEach(cat=>cat.questions.forEach(q=>rows.push([cat.name,q.value,q.question,q.answer,(q.acceptedAnswers||[]).join("|"),q.notes||""])));XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),i?"Round 2":"Round 1");});XLSX.writeFile(wb,"jeopardy-question-bank.xlsx");};
+$("bankFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.name.endsWith(".json"))bank=JSON.parse(await file.text());else{const wb=XLSX.read(await file.arrayBuffer()),rounds=[];for(let i=0;i<2;i++){const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]],{header:1}),groups=new Map();rows.slice(1).forEach(row=>{const [cat,val,q,a,alts,notes]=row;if(!cat)return;if(!groups.has(String(cat)))groups.set(String(cat),[]);groups.get(String(cat)).push({value:Number(val),question:String(q||""),answer:String(a||""),acceptedAnswers:String(alts||"").split("|").filter(Boolean),notes:String(notes||"")});});rounds.push({id:"round-"+(i+1),name:i?"Double Jeopardy":"Jeopardy",categories:[...groups].map(([name,questions])=>({name,questions}))});}bank={version:1,rounds,finalJeopardy:bank.finalJeopardy||{category:"",question:"",answer:"",acceptedAnswers:[]}};}if(bank.rounds?.length!==2||bank.rounds.some(r=>r.categories?.length!==6||r.categories.some(x=>x.questions?.length!==5)))throw Error("Workbook must have 2 sheets, each with 6 categories and 5 questions.");localStorage.setItem("jeopardyQuestionBank",JSON.stringify(bank));$("bankStatus").textContent="Imported and saved locally. Start a new game to use it.";}catch(err){alert("Import failed: "+err.message);}e.target.value="";};
+window.submitFinal=async id=>{const wager=Number(document.getElementById("wager-"+id).value),answer=document.getElementById("answer-"+id).value;await ack("host:final:submit",{code,teamId:id,wager,answer});};
+window.judgeFinal=async(id,correct)=>ack("host:final:judge",{code,teamId:id,correct});
 const params = new URLSearchParams(location.search);
 if (params.get("room")) {
   $("roomInput").value = params.get("room");

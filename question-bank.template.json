@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "rounds": [
+    {
+      "id": "round-1",
+      "name": "Jeopardy",
+      "categories": [
+        {
+          "name": "Category 1",
+          "questions": [
+            {
+              "value": 100,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 300,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 500,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 2",
+          "questions": [
+            {
+              "value": 100,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 300,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 500,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 3",
+          "questions": [
+            {
+              "value": 100,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 300,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 500,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 4",
+          "questions": [
+            {
+              "value": 100,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 300,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 500,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 5",
+          "questions": [
+            {
+              "value": 100,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 300,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 500,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 6",
+          "questions": [
+            {
+              "value": 100,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 300,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 500,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "round-2",
+      "name": "Double Jeopardy",
+      "categories": [
+        {
+          "name": "Category 1",
+          "questions": [
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 600,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 800,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 1000,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 2",
+          "questions": [
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 600,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 800,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 1000,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 3",
+          "questions": [
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 600,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 800,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 1000,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 4",
+          "questions": [
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 600,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 800,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 1000,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 5",
+          "questions": [
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 600,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 800,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 1000,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "name": "Category 6",
+          "questions": [
+            {
+              "value": 200,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 400,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 600,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 800,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            },
+            {
+              "value": 1000,
+              "question": "",
+              "answer": "",
+              "acceptedAnswers": [],
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "finalJeopardy": {
+    "category": "",
+    "question": "",
+    "answer": "",
+    "acceptedAnswers": []
+  }
+}
