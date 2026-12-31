@@ -97,7 +97,10 @@ function render(state) {
   $("roundLabel").textContent="ROUND "+(state.roundIndex+1)+" — "+state.roundName;
   renderScores(state.teams);
   renderBoard(state);
-  $("specialPanel").hidden=!state.miniGame&&!state.finalPhase;\n  if(state.miniGame){$("specialTitle").textContent="BONUS CHALLENGE";$("specialText").textContent=state.miniGame.teamName+" — "+({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[state.miniGame.type]||"MINI-GAME");}\n  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=state.finalQuestion?.prompt||"Teams are placing their wagers";}\n  if (state.question) {
+  $("specialPanel").hidden=!state.miniGame&&!state.finalPhase;
+  if(state.miniGame){$("specialTitle").textContent="BONUS CHALLENGE";$("specialText").textContent=state.miniGame.teamName+" — "+({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[state.miniGame.type]||"MINI-GAME");}
+  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=state.finalQuestion?.prompt||"Teams are placing their wagers";}
+  if (state.question) {
     $("questionMeta").textContent = state.question.category + "  •  $" + state.question.value;
     $("questionText").textContent = state.question.prompt;
     const first = state.teams.find(team => team.id === state.buzzedTeam);
