@@ -1,0 +1,14 @@
+{
+  "name": "jeopardy-team-buzzer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A real-time team Jeopardy game with phone buzzers",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "qrcode": "^1.5.4"
+  }
+}
