@@ -41,7 +41,7 @@ function publicState(r){
  question:r.question?{category:r.question.category,value:r.question.value,prompt:r.question.prompt}:null,
  buzzerOpen:r.buzzerOpen,buzzedTeam:r.buzzedTeam,lockedOut:[...r.lockedOut],
  miniGame:r.miniGame?{type:r.miniGame.type,teamName:r.teams.find(t=>t.id===r.miniGame.teamId)?.name,phase:r.miniGame.phase,publicData:r.miniGame.publicData||{}}:null,
- finalPhase:r.finalPhase||null,finalCategory:r.finalCategory||null,finalQuestion:r.finalQuestion?{prompt:r.finalQuestion.prompt}:null,
+ finalPhase:r.finalPhase||null,finalCategory:r.finalCategory||null,finalQuestion:r.finalQuestion?{prompt:r.finalQuestion.prompt}:null,finalAnswer:r.finalPhase==="reveal"?r.finalQuestion?.answer:null,
  finalSubmissions:r.finalSubmissions? r.finalSubmissions.map(s=>({teamId:s.teamId,teamName:r.teams.find(t=>t.id===s.teamId)?.name,submitted:!!s.answerRevealed})):[]};
 }
 function hostState(r){
@@ -59,7 +59,7 @@ function startMiniGame(r,team){
  const type=types[Math.floor(Math.random()*types.length)];
  const lightning=[["Which planet is known as the Red Planet?","Mars"],["How many sides does a hexagon have?","Six"],["What is the capital of Japan?","Tokyo"],["Which gas do plants absorb?","Carbon dioxide"],["How many minutes are in two hours?","120"]];
  const publicData={teamName:team.name};
- if(type==="lightning")Object.assign(publicData,{questions:lightning.map(x=>x[0]),index:0,correct:0,seconds:30});
+ if(type==="lightning")Object.assign(publicData,{questions:lightning.map(x=>x[0]),index:0,correct:0,seconds:30,deadline:Date.now()+30000});
  if(type==="double")Object.assign(publicData,{question:"What is the square root of 225?",wager:200});
  if(type==="wheel")Object.assign(publicData,{spun:false});
  if(type==="mystery")Object.assign(publicData,{chosen:false});
@@ -99,9 +99,10 @@ io.on("connection",socket=>{
   } else if(m.type==="double"&&action==="resolve"){
    m.delta=choice==="correct"?200:-200;m.publicData={...m.publicData,resolved:true,result:choice==="correct"?"CORRECT — +200":"INCORRECT — -200"};
   } else if(m.type==="lightning"&&action==="lightning:answer"&&m.publicData.index<5){
-   const correct=choice==="correct";m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";
-   if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
-  } else return cb?.({ok:false,error:"That action is not available."});
+   if(Date.now()>m.publicData.deadline){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
+   else {const correct=choice==="correct";m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}}
+  } else if(m.type==="lightning"&&action==="timeout"){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
+  else return cb?.({ok:false,error:"That action is not available."});
   emitRoom(r);cb?.({ok:true,delta:m.delta});
  });
  socket.on("host:minigame:finish",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.miniGame)return;const t=r.teams.find(x=>x.id===r.miniGame.teamId);if(!r.miniGame.publicData.finished&&!r.miniGame.publicData.resolved&&!r.miniGame.publicData.spun&&!r.miniGame.publicData.chosen)return cb?.({ok:false,error:"Complete the mini-game first."});if(t)t.score+=r.miniGame.delta||0;r.miniGame=null;emitRoom(r);cb?.({ok:true});});
