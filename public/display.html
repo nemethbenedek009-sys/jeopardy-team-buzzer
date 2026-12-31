@@ -41,6 +41,16 @@ html,body{height:100%;min-height:0;overflow:hidden}
 .screen>.board{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);gap:clamp(5px,.55vw,10px)}
 .screen>.board>.column{height:100%;min-height:0;grid-template-rows:repeat(6,minmax(0,1fr));gap:clamp(5px,.55vw,10px)}
 .screen>.board .category,.screen>.board .value{min-height:0;overflow:hidden}
+
+/* Question popup: dramatic entrance, then a short exit as the board returns. */
+.screen.question-active #mainQuestionPanel{transform-origin:center center;animation:questionPopupIn .62s cubic-bezier(.16,1,.3,1) both}
+@keyframes questionPopupIn{0%{opacity:0;transform:scale(.88) translateY(28px);filter:blur(8px) brightness(1.8)}65%{opacity:1;transform:scale(1.015) translateY(-3px);filter:blur(0) brightness(1.12)}100%{opacity:1;transform:scale(1) translateY(0);filter:blur(0) brightness(1)}}
+.screen:not(.question-active):not(.mini-active)>.board{animation:boardReturn .48s cubic-bezier(.2,.8,.2,1) both}
+@keyframes boardReturn{0%{opacity:.35;transform:scale(.975);filter:blur(4px)}100%{opacity:1;transform:scale(1);filter:blur(0)}}
+.screen:not(.question-active) #mainQuestionPanel{animation:questionPopupOut .34s ease-in both}
+@keyframes questionPopupOut{0%{opacity:1;transform:scale(1);filter:blur(0)}100%{opacity:0;transform:scale(.94) translateY(-12px);filter:blur(5px)}}
+@media(prefers-reduced-motion:reduce){.screen.question-active #mainQuestionPanel,.screen:not(.question-active):not(.mini-active)>.board,.screen:not(.question-active) #mainQuestionPanel{animation:none!important}}
+
 </style>
 </head>
 <body>
