@@ -56,15 +56,12 @@ function emitRoom(r){io.to(r.code).emit("state",publicState(r));if(r.hostId)io.t
 function isHost(r,s){return !!r&&((r.hostId===s.id)||(!!s.data.hostToken&&s.data.hostToken===r.hostToken));}
 function closeQuestion(r){r.used.push(r.roundIndex+"-"+r.question.ci+"-"+r.question.qi);r.question=null;r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];}
 function startMiniGame(r,team){
- const types=["wheel","lightning","mystery","double"];
+ const types=["wheel","mystery"];
  const type=types[Math.floor(Math.random()*types.length)];
- const lightning=[["Which planet is known as the Red Planet?","Mars"],["How many sides does a hexagon have?","Six"],["What is the capital of Japan?","Tokyo"],["Which gas do plants absorb?","Carbon dioxide"],["How many minutes are in two hours?","120"]];
  const publicData={teamName:team.name};
- if(type==="lightning")Object.assign(publicData,{questions:lightning.map(x=>x[0]),index:0,correct:0,seconds:30,deadline:Date.now()+30000});
- if(type==="double")Object.assign(publicData,{question:"What is the square root of 225?",wager:Math.min(200,Math.max(0,team.score))});
  if(type==="wheel")Object.assign(publicData,{spun:false});
  if(type==="mystery")Object.assign(publicData,{chosen:false});
- r.miniGame={type,teamId:team.id,phase:"playing",publicData,answer:type==="double"?"15":null,answers:type==="lightning"?lightning.map(x=>x[1]):[],delta:0};
+ r.miniGame={type,teamId:team.id,phase:"playing",publicData,delta:0};
  r.question=null;r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];
 }
 io.on("connection",socket=>{
@@ -99,13 +96,7 @@ io.on("connection",socket=>{
    const p=prizes[Math.floor(Math.random()*prizes.length)];let label=p.label;if(label==="STEAL 100 POINTS"){const target=r.teams.filter(x=>x.id!==m.teamId).sort((a,b)=>b.score-a.score)[0];if(target){target.score-=100;label="STEAL 100 FROM "+target.name;}else label="BONUS +100 POINTS";}m.publicData={...m.publicData,spun:true,result:label};m.delta=p.delta;
   } else if(m.type==="mystery"&&action==="choose"&&!m.publicData.chosen){
    const prizes=[{label:"GOLD CHEST — +300",delta:300},{label:"EMPTY CHEST — 0",delta:0},{label:"TRICK CHEST — -100",delta:-100}];const p=prizes[Math.max(0,Math.min(2,Number(choice)||0))];m.publicData={...m.publicData,chosen:true,result:p.label};m.delta=p.delta;
-  } else if(m.type==="double"&&action==="resolve"){
-   const wager=m.publicData.wager;m.delta=choice==="correct"?wager:-wager;m.publicData={...m.publicData,resolved:true,result:choice==="correct"?"CORRECT — +"+wager:"INCORRECT — -"+wager};
-  } else if(m.type==="lightning"&&action==="lightning:answer"&&m.publicData.index<5){
-   if(Date.now()>m.publicData.deadline){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
-   else {const correct=choice==="correct";m.publicData.lastQuestion=m.publicData.questions[m.publicData.index];m.publicData.lastAnswer=m.answers[m.publicData.index];m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}}
-  } else if(m.type==="lightning"&&action==="timeout"){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
-  else return cb?.({ok:false,error:"That action is not available."});
+   } else return cb?.({ok:false,error:"That action is not available."});
   emitRoom(r);cb?.({ok:true,delta:m.delta});
  });
  socket.on("host:minigame:finish",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket))return cb?.({ok:false,error:"Host session not found. Refresh the host page and reconnect."});if(!r.miniGame)return cb?.({ok:false,error:"There is no active mini-game."});const t=r.teams.find(x=>x.id===r.miniGame.teamId);const d=r.miniGame.publicData||{};if(!d.finished&&!d.resolved&&!d.spun&&!d.chosen)return cb?.({ok:false,error:"Complete the mini-game first."});if(t)t.score+=Number(r.miniGame.delta)||0;r.miniGame=null;emitRoom(r);cb?.({ok:true});});
