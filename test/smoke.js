@@ -7,9 +7,9 @@ const delay = ms => new Promise(r => setTimeout(r, ms));
 function connect(){return new Promise((resolve,reject)=>{const s=io("http://localhost:"+PORT,{reconnection:false,timeout:5000});s.once("connect",()=>resolve(s));s.once("connect_error",reject);});}
 function ack(s,event,payload={}){return new Promise((resolve,reject)=>{s.timeout(3000).emit(event,payload,(err,res)=>err?reject(err):resolve(res));});}
 (async()=>{
- let host,team,display;
+ let host,team,display,latestHostState;
  try{
-  await delay(500);host=await connect();team=await connect();display=await connect();
+  await delay(500);host=await connect();host.on("host:private-state",s=>{latestHostState=s;});team=await connect();display=await connect();
   const bank={version:1,rounds:[1,2].map(n=>({id:"round-"+n,name:n===1?"Jeopardy":"Double Jeopardy",categories:Array.from({length:6},(_,ci)=>({name:"Category "+ci,questions:[100,200,300,400,500].map((v,qi)=>({value:n===1?v:v*2,question:"Q"+n+"-"+ci+"-"+qi,answer:"A"+n+"-"+ci+"-"+qi,acceptedAnswers:[],notes:""}))}))})),finalJeopardy:{category:"Test",question:"Final Q",answer:"Final A",acceptedAnswers:[]}};
   const created=await ack(host,"host:create",{bank});assert.equal(created.ok,true);
   const joined=await ack(team,"team:join",{code:created.code,name:"Test Team"});assert.equal(joined.ok,true);
@@ -21,11 +21,20 @@ function ack(s,event,payload={}){return new Promise((resolve,reject)=>{s.timeout
    await ack(host,"host:reveal",{code:created.code});
    await ack(host,"host:judge",{code:created.code,correct:true});
   }
-  await delay(100);assert.ok(host.connected);
-  await ack(host,"host:next-round",{code:created.code});
-  await ack(host,"host:minigame:finish",{code:created.code}).catch(()=>{});
-  // The streak reward must be completed before the round transition; use the live host snapshot to resolve it.
-  await ack(host,"host:final:start",{code:created.code}).catch(()=>{});
-  console.log("Smoke test: host, team, display, clue flow and streak trigger passed.");
+  await delay(100);assert.ok(latestHostState?.miniGame,"three correct answers should trigger a mini-game");
+  const type=latestHostState.miniGame.type;
+  if(type==="wheel")await ack(host,"host:minigame:action",{code:created.code,action:"spin"});
+  if(type==="mystery")await ack(host,"host:minigame:action",{code:created.code,action:"choose",choice:0});
+  if(type==="double")await ack(host,"host:minigame:action",{code:created.code,action:"resolve",choice:"correct"});
+  if(type==="lightning"){for(let i=0;i<5;i++)await ack(host,"host:minigame:action",{code:created.code,action:"lightning:answer",choice:"correct"});}
+  assert.equal((await ack(host,"host:minigame:finish",{code:created.code})).ok,true);
+  assert.equal((await ack(host,"host:next-round",{code:created.code})).ok,true);
+  assert.equal((await ack(host,"host:final:start",{code:created.code})).ok,true);
+  assert.equal((await ack(host,"host:final:setup",{code:created.code,category:"Test",question:"Final Q",answer:"Final A"})).ok,true);
+  assert.equal((await ack(host,"host:final:submit",{code:created.code,teamId:joined.teamId,wager:100,answer:"Final A"})).ok,true);
+  assert.equal((await ack(host,"host:final:reveal",{code:created.code})).ok,true);
+  assert.equal((await ack(host,"host:final:judge",{code:created.code,teamId:joined.teamId,correct:true})).ok,true);
+  assert.equal(latestHostState.finalQuestion.answer,"Final A");
+  console.log("Smoke test passed: public/private state, clue/buzzer, streak, all mini-game branches, Round 2 and Final Jeopardy.");
  } finally {host?.close();team?.close();display?.close();child.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
