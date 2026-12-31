@@ -9,7 +9,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 const PORT = process.env.PORT || 3000;
-app.use(express.json({limit:"2mb"}));
+app.use(express.json({limit:"12mb"}));
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/health", (_req,res)=>res.json({ok:true}));
 
@@ -38,7 +38,7 @@ function publicState(r){
  const round=r.bank.rounds[r.roundIndex];
  return {code:r.code,teams:r.teams.map(t=>({id:t.id,name:t.name,score:t.score,connected:!!t.socketId,streak:t.streak})),
  roundIndex:r.roundIndex,roundName:round.name,board:round.categories.map((c,ci)=>({category:c.name,values:c.questions.map(q=>q.value),used:c.questions.map((q,qi)=>r.used.includes(r.roundIndex+"-"+ci+"-"+qi))})),
- question:r.question?{category:r.question.category,value:r.question.value,prompt:r.question.prompt}:null,
+ question:r.question?{category:r.question.category,value:r.question.value,prompt:r.question.prompt,image:r.question.image||null}:null,
  feedback:r.feedback||null,
  buzzerOpen:r.buzzerOpen,buzzedTeam:r.buzzedTeam,lockedOut:[...r.lockedOut],
  miniGame:r.miniGame?{type:r.miniGame.type,teamName:r.teams.find(t=>t.id===r.miniGame.teamId)?.name,phase:r.miniGame.phase,publicData:r.miniGame.publicData||{}}:null,
@@ -83,7 +83,7 @@ io.on("connection",socket=>{
  socket.on("display:join",({code},cb)=>{const r=rooms.get(String(code));if(!r)return cb?.({ok:false,error:"Game room not found."});socket.join(r.code);cb?.({ok:true,state:publicState(r)});});
  socket.on("team:join",({code,name},cb)=>{const r=rooms.get(String(code));if(!r)return cb?.({ok:false,error:"Room not found."});const n=String(name||"").trim().slice(0,24);if(!n)return cb?.({ok:false,error:"Enter a team name."});if(r.teams.some(t=>t.name.toLowerCase()===n.toLowerCase()))return cb?.({ok:false,error:"That team name is already taken."});if(r.teams.length>=4)return cb?.({ok:false,error:"This room already has four teams."});const t={id:crypto.randomUUID(),name:n,score:0,streak:0,socketId:socket.id};r.teams.push(t);socket.data.room=r.code;socket.data.teamId=t.id;socket.join(r.code);cb?.({ok:true,teamId:t.id,name:t.name});emitRoom(r);});
  socket.on("team:reconnect",({code,teamId},cb)=>{const r=rooms.get(String(code)),t=r?.teams.find(x=>x.id===teamId);if(!t)return cb?.({ok:false,error:"Team session not found. Please rejoin."});t.socketId=socket.id;socket.data.room=r.code;socket.data.teamId=t.id;socket.join(r.code);cb?.({ok:true,name:t.name});emitRoom(r);});
- socket.on("host:select",({code,ci,qi},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||r.question||r.miniGame||r.finalPhase)return;const cat=r.bank.rounds[r.roundIndex].categories[Number(ci)],q=cat?.questions[Number(qi)];if(!q||!q.question.trim())return cb?.({ok:false,error:"This clue has no question yet."});const key=r.roundIndex+"-"+ci+"-"+qi;if(r.used.includes(key))return; r.feedback=null;r.question={ci:Number(ci),qi:Number(qi),category:cat.name,value:Number(q.value),prompt:q.question,answer:q.answer,acceptedAnswers:q.acceptedAnswers||[]};r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];emitRoom(r);cb?.({ok:true});});
+ socket.on("host:select",({code,ci,qi},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||r.question||r.miniGame||r.finalPhase)return;const cat=r.bank.rounds[r.roundIndex].categories[Number(ci)],q=cat?.questions[Number(qi)];if(!q||(!q.question.trim()&&!q.image))return cb?.({ok:false,error:"This clue needs a question or an image."});const key=r.roundIndex+"-"+ci+"-"+qi;if(r.used.includes(key))return; r.feedback=null;r.question={ci:Number(ci),qi:Number(qi),category:cat.name,value:Number(q.value),prompt:q.question,answer:q.answer,image:q.image||null,acceptedAnswers:q.acceptedAnswers||[]};r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];emitRoom(r);cb?.({ok:true});});
  socket.on("host:buzzer",({code,open},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question)return;r.buzzerOpen=!!open&&!r.buzzedTeam&&r.teams.some(t=>t.socketId&&!r.lockedOut.includes(t.id));emitRoom(r);cb?.({ok:true});});
  socket.on("team:buzz",({code},cb)=>{const r=rooms.get(String(code)),t=r?.teams.find(x=>x.id===socket.data.teamId&&x.socketId===socket.id);if(!r||!t||!r.question||!r.buzzerOpen||r.buzzedTeam||r.lockedOut.includes(t.id))return cb?.({ok:false});r.buzzerOpen=false;r.buzzedTeam=t.id;r.feedback=null;emitRoom(r);cb?.({ok:true});});
  socket.on("host:reveal",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question)return;r.answerShown=true;r.buzzerOpen=false;emitRoom(r);cb?.({ok:true});});
