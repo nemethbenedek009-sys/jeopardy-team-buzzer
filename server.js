@@ -102,7 +102,7 @@ io.on("connection",socket=>{
    const wager=m.publicData.wager;m.delta=choice==="correct"?wager:-wager;m.publicData={...m.publicData,resolved:true,result:choice==="correct"?"CORRECT — +"+wager:"INCORRECT — -"+wager};
   } else if(m.type==="lightning"&&action==="lightning:answer"&&m.publicData.index<5){
    if(Date.now()>m.publicData.deadline){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
-   else {const correct=choice==="correct";m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}}
+   else {const correct=choice==="correct";m.publicData.lastAnswer=m.answers[m.publicData.index];m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}}
   } else if(m.type==="lightning"&&action==="timeout"){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
   else return cb?.({ok:false,error:"That action is not available."});
   emitRoom(r);cb?.({ok:true,delta:m.delta});
