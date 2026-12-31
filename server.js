@@ -107,7 +107,7 @@ io.on("connection", socket => {
   socket.on("host:create", async (_payload, callback) => {
     const code = makeCode();
     const room = {
-      code, hostId: socket.id, teams: [], used: [], question: null,
+      code, hostId: socket.id, hostToken: crypto.randomUUID(), teams: [], used: [], question: null,
       buzzerOpen: false, buzzedTeam: null, answerShown: false,
       lockedOut: [], status: "lobby"
     };
@@ -123,13 +123,13 @@ io.on("connection", socket => {
     try { qr = await QRCode.toDataURL(joinUrl, { margin: 1, width: 280 }); } catch (error) {
       console.error("Could not generate QR code:", error.message);
     }
-    callback?.({ ok: true, code, qr, joinUrl });
+    callback?.({ ok: true, code, qr, joinUrl, hostToken: room.hostToken });
     emitRoom(room);
   });
 
-  socket.on("host:resume", ({ code }, callback) => {
+  socket.on("host:resume", ({ code, hostToken }, callback) => {
     const room = rooms.get(String(code));
-    if (!room) return callback?.({ ok: false, error: "That room is no longer active." });
+    if (!room || !hostToken || room.hostToken !== hostToken) return callback?.({ ok: false, error: "Host session not found or expired." });
     room.hostId = socket.id;
     socket.join(room.code);
     callback?.({ ok: true, state: publicState(room) });
