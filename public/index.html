@@ -39,6 +39,7 @@
 <section id="host" class="hidden">
   <div class="panel">
     <div class="row" style="justify-content:space-between"><h2>HOST CONTROL ROOM</h2><span class="status" id="hostRoom"></span></div>
+    <div class="row" style="margin:12px 0"><button id="displayBtn" class="secondary">OPEN TV DISPLAY ↗</button><span class="muted">Open this on the TV; keep this window for host controls.</span></div>
     <div class="row"><img id="qr" class="qr" alt="Join QR code"><div><h3>Scan to join</h3><p class="muted">One phone per team. Up to four teams.</p><p id="joinUrl" class="muted" style="overflow-wrap:anywhere"></p></div></div>
     <div id="teamList" class="teams"></div>
   </div>
@@ -173,6 +174,7 @@ socket.on("connect", async () => {
   }
 });
 socket.on("state", render);
+socket.on("host:private-state", s => { if (role === "host") renderHost(s); });
 
 $("hostBtn").onclick = () => socket.emit("host:create", {}, result => {
   if (!result || !result.ok) return;
@@ -208,6 +210,7 @@ $("joinBtn").onclick = async () => {
   $("roomBadge").textContent = "ROOM " + code;
   $("playerTeam").textContent = teamName;
 };
+$("displayBtn").onclick = () => { if (code) window.open("/display.html?room=" + encodeURIComponent(code), "_blank", "noopener"); };
 $("openBuzz").onclick = () => socket.emit("host:buzzer", { code, open: true });
 $("reveal").onclick = () => socket.emit("host:reveal", { code });
 $("correct").onclick = () => socket.emit("host:judge", { code, correct: true });
