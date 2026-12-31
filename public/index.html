@@ -146,10 +146,11 @@ function render(s) {
 }
 socket.on("connect", async () => {
   const savedHost = localStorage.getItem("jeopardyHostRoom");
+  const savedHostToken = localStorage.getItem("jeopardyHostToken");
   const savedTeamRoom = localStorage.getItem("jeopardyTeamRoom");
   const savedTeamId = localStorage.getItem("jeopardyTeamId");
   if (savedHost) {
-    const result = await ack("host:resume", { code: savedHost });
+    const result = await ack("host:resume", { code: savedHost, hostToken: savedHostToken });
     if (result && result.ok) {
       code = savedHost; role = "host"; show("host");
       $("hostRoom").textContent = "ROOM " + code;
@@ -158,6 +159,7 @@ socket.on("connect", async () => {
       return;
     }
     localStorage.removeItem("jeopardyHostRoom");
+    localStorage.removeItem("jeopardyHostToken");
   }
   if (savedTeamRoom && savedTeamId) {
     const result = await ack("team:reconnect", { code: savedTeamRoom, teamId: savedTeamId });
@@ -176,6 +178,7 @@ $("hostBtn").onclick = () => socket.emit("host:create", {}, result => {
   if (!result || !result.ok) return;
   code = result.code; role = "host";
   localStorage.setItem("jeopardyHostRoom", code);
+  localStorage.setItem("jeopardyHostToken", result.hostToken);
   localStorage.removeItem("jeopardyTeamRoom");
   localStorage.removeItem("jeopardyTeamId");
   $("hostRoom").textContent = "ROOM " + code;
@@ -200,6 +203,7 @@ $("joinBtn").onclick = async () => {
   localStorage.setItem("jeopardyTeamRoom", code);
   localStorage.setItem("jeopardyTeamId", teamId);
   localStorage.removeItem("jeopardyHostRoom");
+  localStorage.removeItem("jeopardyHostToken");
   show("player");
   $("roomBadge").textContent = "ROOM " + code;
   $("playerTeam").textContent = teamName;
