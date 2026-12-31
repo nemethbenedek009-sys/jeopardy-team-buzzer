@@ -39,6 +39,7 @@ function publicState(r){
  return {code:r.code,teams:r.teams.map(t=>({id:t.id,name:t.name,score:t.score,connected:!!t.socketId,streak:t.streak})),
  roundIndex:r.roundIndex,roundName:round.name,board:round.categories.map((c,ci)=>({category:c.name,values:c.questions.map(q=>q.value),used:c.questions.map((q,qi)=>r.used.includes(r.roundIndex+"-"+ci+"-"+qi))})),
  question:r.question?{category:r.question.category,value:r.question.value,prompt:r.question.prompt}:null,
+ feedback:r.feedback||null,
  buzzerOpen:r.buzzerOpen,buzzedTeam:r.buzzedTeam,lockedOut:[...r.lockedOut],
  miniGame:r.miniGame?{type:r.miniGame.type,teamName:r.teams.find(t=>t.id===r.miniGame.teamId)?.name,phase:r.miniGame.phase,publicData:r.miniGame.publicData||{}}:null,
  finalPhase:r.finalPhase||null,finalCategory:r.finalCategory||null,finalQuestion:r.finalQuestion?{prompt:r.finalQuestion.prompt}:null,finalAnswer:["reveal","complete"].includes(r.finalPhase)?r.finalQuestion?.answer:null,
@@ -86,8 +87,8 @@ io.on("connection",socket=>{
  socket.on("host:buzzer",({code,open},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question)return;r.buzzerOpen=!!open&&!r.buzzedTeam&&r.teams.some(t=>t.socketId&&!r.lockedOut.includes(t.id));emitRoom(r);cb?.({ok:true});});
  socket.on("team:buzz",({code},cb)=>{const r=rooms.get(String(code)),t=r?.teams.find(x=>x.id===socket.data.teamId&&x.socketId===socket.id);if(!r||!t||!r.question||!r.buzzerOpen||r.buzzedTeam||r.lockedOut.includes(t.id))return cb?.({ok:false});r.buzzerOpen=false;r.buzzedTeam=t.id;emitRoom(r);cb?.({ok:true});});
  socket.on("host:reveal",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question)return;r.answerShown=true;r.buzzerOpen=false;emitRoom(r);cb?.({ok:true});});
- socket.on("host:judge",({code,correct},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question||!r.buzzedTeam||!r.answerShown)return;const t=r.teams.find(x=>x.id===r.buzzedTeam),value=r.question.value;if(t){if(correct){t.score+=value;t.streak++;}else{t.score-=value;t.streak=0;}}closeQuestion(r);if(t&&correct&&t.streak>=3){t.streak=0;startMiniGame(r,t);}emitRoom(r);cb?.({ok:true,miniGame:!!r.miniGame});});
- socket.on("host:wrong",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question||!r.buzzedTeam||!r.answerShown)return;const t=r.teams.find(x=>x.id===r.buzzedTeam);if(t){t.score-=r.question.value;t.streak=0;r.lockedOut.push(t.id);}r.buzzedTeam=null;r.answerShown=false;r.buzzerOpen=r.teams.some(x=>x.socketId&&!r.lockedOut.includes(x.id));emitRoom(r);cb?.({ok:true});});
+ socket.on("host:judge",({code,correct},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question||!r.buzzedTeam||!r.answerShown)return;const t=r.teams.find(x=>x.id===r.buzzedTeam),value=r.question.value;if(t){if(correct){t.score+=value;t.streak++;r.feedback={result:"CORRECT",teamName:t.name,category:r.question.category,value,prompt:r.question.prompt};}else{t.score-=value;t.streak=0;}}closeQuestion(r);if(correct){const feedback=r.feedback;setTimeout(()=>{if(r.feedback===feedback){r.feedback=null;emitRoom(r);}},2600);}if(t&&correct&&t.streak>=3){t.streak=0;startMiniGame(r,t);}emitRoom(r);cb?.({ok:true,miniGame:!!r.miniGame});});
+ socket.on("host:wrong",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question||!r.buzzedTeam||!r.answerShown)return;const t=r.teams.find(x=>x.id===r.buzzedTeam);if(t){t.score-=r.question.value;t.streak=0;r.lockedOut.push(t.id);r.feedback={result:"INCORRECT",teamName:t.name,category:r.question.category,value:r.question.value,prompt:r.question.prompt};}r.buzzedTeam=null;r.answerShown=false;r.buzzerOpen=r.teams.some(x=>x.socketId&&!r.lockedOut.includes(x.id));emitRoom(r);cb?.({ok:true});});
  socket.on("host:skip",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||!r.question)return;closeQuestion(r);emitRoom(r);cb?.({ok:true});});
  socket.on("host:next-round",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket)||r.question||r.miniGame||r.roundIndex!==0)return;r.roundIndex=1;emitRoom(r);cb?.({ok:true});});
  socket.on("host:minigame:action",({code,action,choice},cb)=>{
@@ -102,7 +103,7 @@ io.on("connection",socket=>{
    const wager=m.publicData.wager;m.delta=choice==="correct"?wager:-wager;m.publicData={...m.publicData,resolved:true,result:choice==="correct"?"CORRECT — +"+wager:"INCORRECT — -"+wager};
   } else if(m.type==="lightning"&&action==="lightning:answer"&&m.publicData.index<5){
    if(Date.now()>m.publicData.deadline){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
-   else {const correct=choice==="correct";m.publicData.lastAnswer=m.answers[m.publicData.index];m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}}
+   else {const correct=choice==="correct";m.publicData.lastQuestion=m.publicData.questions[m.publicData.index];m.publicData.lastAnswer=m.answers[m.publicData.index];m.publicData.correct+=(correct?1:0);m.publicData.index++;m.publicData.lastResult=correct?"CORRECT":"INCORRECT";if(m.publicData.index>=5){m.publicData.finished=true;m.delta=m.publicData.correct*100;}}
   } else if(m.type==="lightning"&&action==="timeout"){m.publicData.finished=true;m.delta=m.publicData.correct*100;}
   else return cb?.({ok:false,error:"That action is not available."});
   emitRoom(r);cb?.({ok:true,delta:m.delta});
