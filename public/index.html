@@ -256,7 +256,7 @@ $("buzz").onclick = () => {
 $("restartGame").onclick=async()=>{if(!confirm("Restart the game? This resets all scores, used clues and rounds, but keeps the teams and question bank."))return;const result=await ack("host:restart",{code});if(!result?.ok)alert(result?.error||"Could not restart game.");};
 $("quitGame").onclick=async()=>{if(!confirm("Quit this game? All teams and the TV display will be disconnected, and this room will be closed."))return;const result=await ack("host:quit",{code});if(result?.ok){localStorage.removeItem("jeopardyHostRoom");localStorage.removeItem("jeopardyHostToken");location.reload();}else alert(result?.error||"Could not quit game.");};
 $("nextRound").onclick=()=>ack("host:next-round",{code});
-$("finishMini").onclick=()=>ack("host:minigame:finish",{code,delta:Number($("miniDelta").value)});
+$("finishMini").onclick=async()=>{const button=$("finishMini");button.disabled=true;const result=await ack("host:minigame:finish",{code});button.disabled=false;if(!result?.ok){alert(result?.error||"Could not finish the mini-game. Please try again.");return;}};
 $("finalStart").onclick=()=>ack("host:final:start",{code});
 $("finalSet").onclick=()=>ack("host:final:setup",{code,category:$("finalCategory").value,question:$("finalPrompt").value,answer:$("finalAnswer").value});
 $("finalReveal").onclick=()=>ack("host:final:reveal",{code});
