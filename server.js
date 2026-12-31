@@ -52,7 +52,7 @@ function hostState(r){
  finalSubmissions:(r.finalSubmissions||[]).map(x=>({...x,teamName:r.teams.find(t=>t.id===x.teamId)?.name}))};
 }
 function emitRoom(r){io.to(r.code).emit("state",publicState(r));if(r.hostId)io.to(r.hostId).emit("host:private-state",hostState(r));}
-function isHost(r,s){return r&&r.hostId===s.id;}
+function isHost(r,s){return !!r&&((r.hostId===s.id)||(!!s.data.hostToken&&s.data.hostToken===r.hostToken));}
 function closeQuestion(r){r.used.push(r.roundIndex+"-"+r.question.ci+"-"+r.question.qi);r.question=null;r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];}
 function startMiniGame(r,team){
  const types=["wheel","lightning","mystery","double"];
@@ -70,7 +70,7 @@ io.on("connection",socket=>{
  socket.on("host:create",async(payload={},cb)=>{
   const bank=validBank(payload.bank)?payload.bank:defaultBank;
   const code=makeCode(),r={code,hostId:socket.id,hostToken:crypto.randomUUID(),bank:JSON.parse(JSON.stringify(bank)),teams:[],used:[],roundIndex:0,question:null,buzzerOpen:false,buzzedTeam:null,answerShown:false,lockedOut:[],miniGame:null,finalPhase:null,finalSubmissions:[]};
-  rooms.set(code,r);socket.join(code);
+  rooms.set(code,r);socket.data.hostToken=r.hostToken;socket.join(code);
   const h=socket.handshake.headers,host=h["x-forwarded-host"]||h.host||"localhost:3000",protocol=h["x-forwarded-proto"]||"http",origin=(process.env.PUBLIC_URL||(protocol+"://"+host)).replace(/\/$/,""),joinUrl=origin+"/?room="+code;
   let qr=null;try{qr=await QRCode.toDataURL(joinUrl,{margin:1,width:280});}catch(e){console.error(e.message);}
   cb?.({ok:true,code,qr,joinUrl,hostToken:r.hostToken});emitRoom(r);
@@ -78,7 +78,7 @@ io.on("connection",socket=>{
  socket.on("host:restart",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket))return cb?.({ok:false,error:"Host only."});r.used=[];r.roundIndex=0;r.question=null;r.buzzerOpen=false;r.buzzedTeam=null;r.answerShown=false;r.lockedOut=[];r.miniGame=null;r.finalPhase=null;r.finalCategory=null;r.finalQuestion=null;r.finalSubmissions=[];r.teams.forEach(t=>{t.score=0;t.streak=0;});emitRoom(r);cb?.({ok:true});});
  socket.on("host:quit",({code},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket))return cb?.({ok:false,error:"Host only."});io.to(r.code).emit("room:ended");rooms.delete(r.code);cb?.({ok:true});});
  socket.on("host:bank:update",({code,bank},cb)=>{const r=rooms.get(String(code));if(!isHost(r,socket))return cb?.({ok:false,error:"Host only."});if(r.question||r.miniGame||r.finalPhase)return cb?.({ok:false,error:"Finish the current activity before changing the question bank."});if(!validBank(bank))return cb?.({ok:false,error:"Question bank needs two rounds, six categories and five questions per category."});r.bank=JSON.parse(JSON.stringify(bank));r.used=[];r.roundIndex=0;emitRoom(r);cb?.({ok:true});});
- socket.on("host:resume",({code,hostToken},cb)=>{const r=rooms.get(String(code));if(!r||!hostToken||r.hostToken!==hostToken)return cb?.({ok:false,error:"Host session not found or expired."});r.hostId=socket.id;socket.join(r.code);cb?.({ok:true,state:hostState(r)});emitRoom(r);});
+ socket.on("host:resume",({code,hostToken},cb)=>{const r=rooms.get(String(code));if(!r||!hostToken||r.hostToken!==hostToken)return cb?.({ok:false,error:"Host session not found or expired."});r.hostId=socket.id;socket.data.hostToken=r.hostToken;socket.join(r.code);cb?.({ok:true,state:hostState(r)});emitRoom(r);});
  socket.on("display:join",({code},cb)=>{const r=rooms.get(String(code));if(!r)return cb?.({ok:false,error:"Game room not found."});socket.join(r.code);cb?.({ok:true,state:publicState(r)});});
  socket.on("team:join",({code,name},cb)=>{const r=rooms.get(String(code));if(!r)return cb?.({ok:false,error:"Room not found."});const n=String(name||"").trim().slice(0,24);if(!n)return cb?.({ok:false,error:"Enter a team name."});if(r.teams.some(t=>t.name.toLowerCase()===n.toLowerCase()))return cb?.({ok:false,error:"That team name is already taken."});if(r.teams.length>=4)return cb?.({ok:false,error:"This room already has four teams."});const t={id:crypto.randomUUID(),name:n,score:0,streak:0,socketId:socket.id};r.teams.push(t);socket.data.room=r.code;socket.data.teamId=t.id;socket.join(r.code);cb?.({ok:true,teamId:t.id,name:t.name});emitRoom(r);});
  socket.on("team:reconnect",({code,teamId},cb)=>{const r=rooms.get(String(code)),t=r?.teams.find(x=>x.id===teamId);if(!t)return cb?.({ok:false,error:"Team session not found. Please rejoin."});t.socketId=socket.id;socket.data.room=r.code;socket.data.teamId=t.id;socket.join(r.code);cb?.({ok:true,name:t.name});emitRoom(r);});
