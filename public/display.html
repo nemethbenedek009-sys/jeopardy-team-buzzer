@@ -38,13 +38,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:20px}
 <body>
 <main class="screen" id="screen">
 <header><div class="logo">JEOPARDY<span>!</span></div><div class="room" id="roomLabel">CONNECTING TO GAME…</div></header>
-<section class="scores" id="scores"></section>
+<section class="scores" id="scores"></section><div class="room" id="roundLabel">ROUND 1</div>
 <section class="board" id="board"></section>
 <section class="question-panel">
   <div class="question-meta" id="questionMeta">THE NEXT CLUE</div>
   <div class="question" id="questionText"><span class="waiting">Choose a category and point value</span></div>
   <div class="buzz-status" id="buzzStatus"></div>
 </section>
+<section class="question-panel" id="specialPanel" hidden><div class="question-meta" id="specialTitle"></div><div class="question" id="specialText"></div></section>
 </main>
 <div class="error" id="error" hidden></div>
 <script>
@@ -93,15 +94,16 @@ function renderBoard(state) {
 }
 function render(state) {
   $("roomLabel").textContent = "ROOM " + state.code;
+  $("roundLabel").textContent="ROUND "+(state.roundIndex+1)+" — "+state.roundName;
   renderScores(state.teams);
   renderBoard(state);
-  if (state.question) {
+  $("specialPanel").hidden=!state.miniGame&&!state.finalPhase;\n  if(state.miniGame){$("specialTitle").textContent="BONUS CHALLENGE";$("specialText").textContent=state.miniGame.teamName+" — "+({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[state.miniGame.type]||"MINI-GAME");}\n  else if(state.finalPhase){$("specialTitle").textContent="FINAL JEOPARDY — "+(state.finalCategory||"");$("specialText").textContent=state.finalQuestion?.prompt||"Teams are placing their wagers";}\n  if (state.question) {
     $("questionMeta").textContent = state.question.category + "  •  $" + state.question.value;
     $("questionText").textContent = state.question.prompt;
     const first = state.teams.find(team => team.id === state.buzzedTeam);
     $("buzzStatus").textContent = first ? first.name + " BUZZED IN — ANSWER NOW" :
       (state.buzzerOpen ? "BUZZERS ARE OPEN" : "WAITING FOR THE BUZZER");
-  } else {
+  } else if(!state.miniGame&&!state.finalPhase) {
     $("questionMeta").textContent = "THE NEXT CLUE";
     $("questionText").innerHTML = '<span class="waiting">Choose a category and point value</span>';
     $("buzzStatus").textContent = "";
