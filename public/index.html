@@ -57,7 +57,7 @@
     </div>
   </div></div>
   <div class="panel"><h2>GAME BOARD</h2><div id="board" class="grid"></div></div>
-<div class="panel"><h2>QUESTION BANK</h2><p class="muted">Edit locally or import/export Excel. Changes apply to the next game.</p><div class="row"><button id="editBank" class="secondary">OPEN EDITOR</button><button id="importExcel" class="secondary">IMPORT EXCEL</button><button id="exportExcel" class="secondary">EXPORT EXCEL</button><button id="exportJson" class="secondary">BACKUP JSON</button><input id="bankFile" type="file" accept=".xlsx,.xls,.json" class="hidden"></div><div id="bankEditor" class="hidden"><textarea id="bankJson" class="field" rows="14"></textarea><div class="row"><button id="saveBank">SAVE BANK</button><button id="cancelBank" class="secondary">CANCEL</button></div><p id="bankStatus"></p></div></div><div id="miniPanel" class="panel hidden"><h2 id="miniTitle">MINI-GAME</h2><p id="miniDescription"></p><input id="miniDelta" class="field" type="number" value="200"><button id="finishMini">COMPLETE MINI-GAME</button></div><div id="finalPanel" class="panel hidden"><h2>FINAL JEOPARDY</h2><div id="finalSetup"><input id="finalCategory" class="field" placeholder="Category"><input id="finalPrompt" class="field" placeholder="Question"><input id="finalAnswer" class="field" placeholder="Answer"><button id="finalSet">SET FINAL QUESTION</button></div><div id="finalTeams"></div><button id="finalReveal" class="secondary hidden">REVEAL ANSWERS</button></div>
+<div class="panel"><h2>QUESTION BANK</h2><p class="muted">Edit locally or import/export Excel. Changes apply to the next game.</p><div class="row"><button id="editBank" class="secondary">OPEN EDITOR</button><button id="importExcel" class="secondary">IMPORT EXCEL</button><button id="exportExcel" class="secondary">EXPORT EXCEL</button><button id="exportJson" class="secondary">BACKUP JSON</button><input id="bankFile" type="file" accept=".xlsx,.xls,.json" class="hidden"></div><div id="bankEditor" class="hidden"><textarea id="bankJson" class="field" rows="14"></textarea><div class="row"><button id="saveBank">SAVE BANK</button><button id="cancelBank" class="secondary">CANCEL</button></div><p id="bankStatus"></p></div></div><div id="miniPanel" class="panel hidden"><h2 id="miniTitle">MINI-GAME</h2><p id="miniDescription"></p><div id="miniControls" class="row"></div><p id="miniResult" class="notice"></p><button id="finishMini" class="success hidden">AWARD RESULT & RETURN TO BOARD</button></div><div id="finalPanel" class="panel hidden"><h2>FINAL JEOPARDY</h2><div id="finalSetup"><input id="finalCategory" class="field" placeholder="Category"><input id="finalPrompt" class="field" placeholder="Question"><input id="finalAnswer" class="field" placeholder="Answer"><button id="finalSet">SET FINAL QUESTION</button></div><div id="finalTeams"></div><button id="finalReveal" class="secondary hidden">REVEAL ANSWERS</button></div>
 </section>
 <section id="player" class="hidden"><div class="panel center">
   <h2 id="playerTeam">YOUR TEAM</h2><p class="muted">Keep this page open. The host opens the buzzer when the question is ready.</p>
@@ -119,7 +119,19 @@ function renderHost(s) {
   $("nextRound").classList.toggle("hidden",s.roundIndex!==0);
   $("finalStart").classList.toggle("hidden",s.roundIndex!==1||!!s.finalPhase);
   $("miniPanel").classList.toggle("hidden",!s.miniGame);
-  if(s.miniGame){$("miniTitle").textContent=s.miniGame.type.toUpperCase()+" — "+s.miniGame.teamName;$("miniDescription").textContent="Mini-game started automatically. Complete the challenge and enter its point result.";}
+  if(s.miniGame){
+    const m=s.miniGame,d=m.publicData||{};
+    $("miniTitle").textContent=({wheel:"WHEEL OF FORTUNE",lightning:"LIGHTNING ROUND",mystery:"MYSTERY BOX",double:"DOUBLE OR NOTHING"}[m.type]||"MINI-GAME")+" — "+m.teamName;
+    $("miniDescription").textContent="This challenge launched automatically after the team's three-answer streak.";
+    const controls=$("miniControls");controls.innerHTML="";
+    $("miniResult").textContent=d.result||"";
+    $("finishMini").classList.toggle("hidden",!(d.spun||d.chosen||d.resolved||d.finished));
+    const action=(a,ch)=>ack("host:minigame:action",{code,action:a,choice:ch});
+    if(m.type==="wheel"&&!d.spun){const b=document.createElement("button");b.textContent="🎡 SPIN THE WHEEL";b.onclick=()=>action("spin");controls.append(b);}
+    if(m.type==="mystery"&&!d.chosen){["MYSTERY BOX A","MYSTERY BOX B","MYSTERY BOX C"].forEach((label,i)=>{const b=document.createElement("button");b.textContent=label;b.onclick=()=>action("choose",i);controls.append(b);});}
+    if(m.type==="double"&&!d.resolved){const p=document.createElement("p");p.textContent=d.question+" — wager: "+d.wager+" points";controls.append(p);["correct","wrong"].forEach(x=>{const b=document.createElement("button");b.textContent=x==="correct"?"CORRECT (+200)":"WRONG (-200)";b.className=x==="correct"?"success":"danger";b.onclick=()=>action("resolve",x);controls.append(b);});}
+    if(m.type==="lightning"&&!d.finished){const p=document.createElement("p");p.textContent="Question "+(d.index+1)+" of 5: "+(d.questions||[])[d.index];controls.append(p);["correct","wrong"].forEach(x=>{const b=document.createElement("button");b.textContent=x==="correct"?"CORRECT":"WRONG";b.onclick=()=>action("lightning:answer",x);controls.append(b);});const score=document.createElement("span");score.className="status";score.textContent="Correct: "+d.correct+"/5";controls.append(score);}
+  }
   $("finalPanel").classList.toggle("hidden",!s.finalPhase);
   if(s.finalPhase){
     $("finalSetup").classList.toggle("hidden",s.finalPhase!=="wager");
