@@ -120,6 +120,7 @@ socket.on("connect", () => {
     render(result.state);
   });
 });
+socket.on("room:ended",()=>fail("The host has closed this game. You can close this display window."));
 socket.on("state", render);
 socket.on("disconnect", () => { $("roomLabel").textContent = "RECONNECTING…"; });
 </script>
